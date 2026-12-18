@@ -29,7 +29,11 @@ import {
 } from "lucide-react";
 import "@fontsource/noto-serif-kr/700.css";
 import "@fontsource/noto-sans-kr/400.css";
+import Home from "./Home";
+import Landscape from "./Landscape";
+import { validDate } from "./calendar";
 import "./style.css";
+import "./home.css";
 import { summary, kst } from "./metrics";
 
 type RecordBase = {
@@ -38,7 +42,7 @@ type RecordBase = {
   created_at: string;
   revision: number;
 };
-type Plan = RecordBase & {
+export type Plan = RecordBase & {
   plan_id: string;
   version: number;
   title: string;
@@ -59,7 +63,7 @@ type Log = RecordBase & {
   category: string;
   blocker_reason: string;
 };
-type Row = RecordBase & {
+export type Row = RecordBase & {
   title: string;
   due_date: string;
   priority: number;
@@ -93,7 +97,7 @@ type Review = RecordBase & {
   reflection: string;
   improvement: string;
 };
-type Data = {
+export type Data = {
   plans: Plan[];
   plan_versions: Plan[];
   reviews: Review[];
@@ -101,7 +105,7 @@ type Data = {
   id: string;
 };
 type Action = Record<string, unknown>;
-type Save = (body: Action, after?: (id: string) => void) => void;
+export type Save = (body: Action, after?: (id: string) => void) => void;
 const priorities = ["", "낮음", "보통", "높음"];
 const stamp = (s: string) => kst(s).replace("T", " ");
 function durationText(total: number) {
@@ -334,12 +338,16 @@ function Comparison({ versions }: { versions: Plan[] }) {
   );
 }
 function Editor({
+  parents,
+  defaultDate,
   plan,
   task,
   source,
   save,
   remove,
 }: {
+  parents?: Plan[];
+  defaultDate?: string;
   plan?: Plan;
   task?: Row;
   source?: Review;
@@ -365,6 +373,26 @@ function Editor({
             ? "선택한 계획 안에서 실제로 할 작업을 하나 적어 주세요."
             : "하루 또는 여러 날의 목표를 적어 주세요. 저장한 뒤 세부 할 일을 추가할 수 있어요."}
         </small>
+      )}
+      {parents && (
+        <label>
+          {" "}
+          소속 계획
+          <select
+            name="plan_id"
+            required
+            defaultValue={parents.length === 1 ? parents[0].id : ""}
+          >
+            <option value="" disabled>
+              계획을 선택하세요
+            </option>
+            {parents.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title} · {p.start_date}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
       {source && <p className="note">지난 회고 · {source.improvement}</p>}
       <label>
@@ -414,6 +442,7 @@ function Editor({
                   type="date"
                   defaultValue={
                     (i ? plan?.end_date : plan?.start_date) ??
+                    defaultDate ??
                     kst().slice(0, 10)
                   }
                 />
@@ -617,6 +646,7 @@ function Logs({ row, save }: { row: Row; save?: Save }) {
   );
 }
 function Tasks({
+  focus,
   rows,
   plan,
   save,
@@ -624,6 +654,7 @@ function Tasks({
   doTab,
   go,
 }: {
+  focus?: string;
   rows: Row[];
   plan: Plan;
   save: Save;
@@ -631,7 +662,8 @@ function Tasks({
   doTab: boolean;
   go: (tab: number) => void;
 }) {
-  const [selected, select] = useState("");
+  const target = rows.find((t) => t.id === focus);
+  const [selected, select] = useState(target?.id || "");
   const lastTab = useRef(doTab);
   useEffect(() => {
     if (doTab !== lastTab.current) {
@@ -649,7 +681,9 @@ function Tasks({
     [tag, setTag] = useState(""),
     [day, setDay] = useState(""),
     [sort, order] = useState("due");
-  const [scope, setScope] = useState("new");
+  const [scope, setScope] = useState(
+    target?.done ? "done" : target?.logs.length ? "active" : "new",
+  );
   const [lastLogged, mark] = useState("");
   const lastCount = useRef(rows.length);
   useEffect(() => {
@@ -1390,6 +1424,11 @@ function Guide() {
   );
 }
 function App() {
+  const [date, pickDate] = useState(
+    new URLSearchParams(location.search).get("day"),
+  );
+  const [focus, setFocus] = useState<string>();
+  const [pickTab, setPickTab] = useState(0);
   const [data, setData] = useState<Data>(),
     [tab, setTab] = useState(0),
     [modal, show] = useState(""),
@@ -1415,20 +1454,53 @@ function App() {
           .filter((v) => v.plan_id === p.id)
           .sort((a, b) => b.version - a.version)[0],
       })) || [];
-  const plan = plans.find((p) => p.id === chosen) || plans[0];
-  useEffect(() => {
-    if (plan && plan.id !== chosen) {
-      select(plan.id);
-      window.history.replaceState(null, "", "?plan=" + plan.id);
-    }
-  }, [plan?.id, chosen]);
-  function move(id: string) {
-    setOpened("");
-    select(id);
-    window.history.replaceState(null, "", "?plan=" + id);
-    setTab(0);
-    close();
+  const plan = plans.find((p) => p.id === chosen);
+  const day =
+    date && validDate(date) ? date : (data?.today ?? kst().slice(0, 10));
+  function pick(v: string) {
+    pickDate(v);
+    window.history.replaceState(null, "", "?day=" + v);
   }
+  function navigate(id: string | null, section = 0, taskId?: string) {
+    setOpened("");
+    setFocus(taskId);
+    select(id);
+    setTab(section);
+    close();
+    const url = id ? "?plan=" + id : "?day=" + day;
+    if (location.search !== url) window.history.pushState(null, "", url);
+    window.scrollTo(0, 0);
+  }
+  function move(id: string) {
+    navigate(id);
+  }
+  function chooseTab(i: number) {
+    if (plan) {
+      setTab(i);
+      setFocus(undefined);
+      setOpened("");
+      return;
+    }
+    if (plans.length === 1) {
+      navigate(plans[0].id, i);
+      return;
+    }
+    setPickTab(i);
+    show("계획 선택");
+  }
+  useEffect(() => {
+    const onBack = () => {
+      const params = new URLSearchParams(location.search);
+      select(params.get("plan"));
+      pickDate(params.get("day"));
+      setOpened("");
+      setFocus(undefined);
+      setTab(0);
+      close();
+    };
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, []);
   function close() {
     retry.current = null;
     show("");
@@ -1466,6 +1538,9 @@ function App() {
       if (body) {
         close();
         if (body.op === "plan") move(result.id);
+        if (body.op === "deletePlan") navigate(null);
+        if (!plan && body.op === "task" && typeof body.due_date === "string")
+          pick(body.due_date);
         after?.(result.id);
         say("저장했습니다.");
       }
@@ -1530,17 +1605,24 @@ function App() {
     <>
       <header>
         <div className="wrap nav">
-          <div className="logo">
+          <button
+            className="logo"
+            aria-label="다음장 홈"
+            onClick={() => navigate(null)}
+          >
             <BookOpen />
             다음장
-          </div>
+          </button>
           <nav>
+            <button aria-pressed={!plan} onClick={() => navigate(null)}>
+              Home 홈
+            </button>
             {tabs.map((t, i) => (
               <button
                 key={t}
-                aria-pressed={i === tab}
-                disabled={!plan}
-                onClick={() => setTab(i)}
+                aria-pressed={!!plan && i === tab}
+                disabled={!plans.length}
+                onClick={() => chooseTab(i)}
               >
                 {t}
               </button>
@@ -1568,10 +1650,11 @@ function App() {
             </button>
             <button
               disabled={!data}
-              className="outline"
+              className="primary"
               onClick={() => show("새 계획")}
             >
-              <Plus />새 계획
+              <Plus />
+              계획 추가
             </button>
           </div>
         </div>
@@ -1590,21 +1673,49 @@ function App() {
         {!data ? (
           !error && <p>기록을 불러오는 중…</p>
         ) : !plan ? (
-          <section className="empty">
-            <img src="/plan.webp" alt="" />
-            <h1>먼저, 이루고 싶은 목표를 정해요.</h1>
-            <p>
-              계획 하나에 여러 할 일을 담을 수 있어요. 하루, 일주일 등 원하는
-              기간을 정해 보세요.
-            </p>
-            <Guide />
-            <button className="primary" onClick={() => show("새 계획")}>
-              <NotebookPen />첫 계획 만들기
-            </button>
-          </section>
+          <>
+            {chosen && (
+              <p className="note">
+                이 계획을 찾을 수 없어 전체 일정을 표시합니다.
+              </p>
+            )}
+            <Home
+              plans={plans}
+              data={data}
+              day={day}
+              pick={pick}
+              visit={navigate}
+              add={() => show("새 계획")}
+              addTask={() => {
+                edit({ due_date: day } as Row);
+                show("할 일 추가");
+              }}
+              save={save}
+              format={durationText}
+            />
+            {!plans.length && <Guide />}
+          </>
         ) : (
           <>
-            <div className="hero">
+            <div className="detailTools between">
+              <button onClick={() => navigate(null)}>← 전체 일정</button>
+              <div className="tools">
+                <button onClick={() => show("사용 방법")}>
+                  <Info />
+                  사용 방법
+                </button>
+                <button onClick={() => show("수정 이력")}>
+                  <History />
+                  수정 이력
+                </button>
+                <button onClick={() => show("계획 수정")}>
+                  <Pencil />
+                  편집
+                </button>
+              </div>
+            </div>
+            <div className="hero mast">
+              <Landscape />
               <div>
                 <label className="switch">
                   계획 선택 · {plans.length}개
@@ -1657,21 +1768,6 @@ function App() {
                   </button>
                 )}
               </div>
-              <img alt="" src={tab === 2 ? "/review.webp" : "/plan.webp"} />
-              <div className="tools">
-                <button onClick={() => show("사용 방법")}>
-                  <Info />
-                  사용 방법
-                </button>
-                <button onClick={() => show("수정 이력")}>
-                  <History />
-                  수정 이력
-                </button>
-                <button onClick={() => show("계획 수정")}>
-                  <Pencil />
-                  편집
-                </button>
-              </div>
             </div>
             {tab === 2 && (
               <div className="between">
@@ -1697,6 +1793,7 @@ function App() {
               />
             ) : (
               <Tasks
+                focus={focus}
                 key={plan.id}
                 doTab={tab === 1}
                 go={setTab}
@@ -1718,7 +1815,22 @@ function App() {
       </main>
       {modal && (
         <Dialog title={modal} close={close}>
-          {modal === "사용 방법" ? (
+          {modal === "계획 선택" ? (
+            <>
+              <p>{tabs[pickTab]} 화면을 열 계획을 선택하세요.</p>
+              {plans.map((p) => (
+                <button
+                  key={p.id}
+                  className="revision between"
+                  onClick={() => navigate(p.id, pickTab)}
+                >
+                  {p.title}
+                  <small>{p.start_date}</small>
+                  <ChevronRight />
+                </button>
+              ))}
+            </>
+          ) : modal === "사용 방법" ? (
             <>
               <p>
                 계획은 여러 할 일을 담는 목표예요. 날짜가 같아도 여러 계획을
@@ -1734,6 +1846,8 @@ function App() {
             <Comparison versions={versions} />
           ) : (
             <Editor
+              defaultDate={!plan ? day : undefined}
+              parents={!plan && task ? plans : undefined}
               source={source}
               task={task}
               plan={editor}
@@ -1741,7 +1855,7 @@ function App() {
               remove={() =>
                 confirm(
                   "“" +
-                    (task?.title || plan.title) +
+                    (task?.title || plan?.title) +
                     "”을 삭제할까요? 연결 기록도 집계에서 제외됩니다.",
                 ) &&
                 save(
@@ -1751,7 +1865,7 @@ function App() {
                         task_id: task.id,
                         revision: task.revision,
                       }
-                    : { op: "deletePlan", revision: plan.version },
+                    : { op: "deletePlan", revision: plan?.version },
                 )
               }
             />

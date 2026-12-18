@@ -168,19 +168,6 @@ aside {
   font-size: 14px;
   padding: 10px 0;
 }
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 26% auto;
-  gap: 18px;
-  padding: 34px 0;
-  align-items: start;
-}
-.hero img,
-.empty img {
-  width: 100%;
-  mix-blend-mode: multiply;
-  align-self: center;
-}
 .switch {
   position: relative;
   font-weight: bold;
@@ -422,16 +409,6 @@ article {
   border-radius: 8px;
   margin-top: 14px;
 }
-.empty {
-  text-align: center;
-  padding: 5vh 0;
-}
-.empty img {
-  max-width: 310px;
-}
-.empty button {
-  margin: 28px auto;
-}
 footer {
   color: #716a5a;
   font-size: 13px;
@@ -480,15 +457,6 @@ dialog::backdrop {
   .nav nav {
     gap: 4px;
   }
-  .hero {
-    grid-template-columns: minmax(0, 1fr) 25%;
-  }
-  .hero .tools {
-    grid-column: 1/-1;
-  }
-  .hero {
-    gap: 5px;
-  }
 }
 @media (max-width: 819px) {
   :root {
@@ -533,14 +501,6 @@ dialog::backdrop {
   .sheet {
     margin-top: 24px;
     padding: 18px;
-  }
-  .hero {
-    padding: 20px 0;
-    grid-template-columns: 1fr 22%;
-  }
-  .hero img {
-    align-self: start;
-    margin-top: 15px;
   }
   .meta {
     font-size: 12px;
@@ -590,17 +550,6 @@ dialog::backdrop {
   .pair {
     grid-template-columns: 1fr;
   }
-}
-.hero img,
-.empty img {
-  filter: brightness(1.07);
-  mask-image: radial-gradient(ellipse 70% 65%, black 65%, transparent 100%);
-}
-img[src="/plan.webp"] {
-  clip-path: polygon(0 0, 84% 0, 84% 26%, 100% 26%, 100% 100%, 0 100%);
-}
-img[src="/review.webp"] {
-  clip-path: inset(6% 0 0);
 }
 .sheet > .primary {
   margin-top: 18px;
@@ -731,15 +680,6 @@ img[src="/review.webp"] {
   font-size: 18px;
   font-weight: bold;
 }
-.empty {
-  padding-top: 24px;
-}
-.empty img {
-  max-width: 220px;
-}
-.empty h1 {
-  font-size: clamp(24px, 3vw, 40px);
-}
 .switch {
   border: 1px solid #bcc8b8;
   background: #eef2e7;
@@ -808,15 +748,6 @@ summary {
     padding: 13px;
     gap: 3px;
   }
-  .empty img {
-    max-width: 134px;
-  }
-  .empty {
-    padding-top: 12px;
-  }
-  .empty button {
-    margin-top: 14px;
-  }
   .historyDialog {
     padding: 16px;
   }
@@ -850,7 +781,4 @@ dialog .intro {
 dialog .intro li {
   padding: 12px;
   gap: 2px;
-}
-.hero .tools {
-  gap: 8px;
 }

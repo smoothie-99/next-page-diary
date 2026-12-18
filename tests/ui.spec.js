@@ -1,4 +1,133 @@
 import { test, expect } from "@playwright/test";
+test("여러 계획의 달력 · 마감일 선택, 완료, 실행 및 회고 분리", async ({
+  page: p,
+  request,
+}) => {
+  const post = async (values) => {
+    const res = await request.post("/api/diary", {
+      data: { key: crypto.randomUUID(), ...values },
+    });
+    expect(res.status()).toBe(200);
+    return (await res.json()).id;
+  };
+  const ids = [];
+  const click = (name) =>
+    p.getByRole("button", { name, exact: true }).click({ timeout: 4500 });
+  const day = "2026-12-18";
+  const groups = [
+    [
+      "손해사정사 시험 준비",
+      [
+        "보험업법 기출 20문제 풀기",
+        "보험계약법 오답 정리",
+        "모의고사 풀기",
+        "판례 복습",
+        "보험계약법 공부",
+        "손해사정이론 요약",
+      ],
+    ],
+    [
+      "ALEPH 과제 수행",
+      [
+        "회고 집계 검증하기",
+        "화면 설계하기",
+        "실행 기록 저장하기",
+        "데이터베이스 설계",
+        "배포 확인",
+      ],
+    ],
+    [
+      "운동 습관 만들기",
+      ["저녁 산책", "스트레칭", "주말 러닝", "근력 운동", "공원 걷기"],
+    ],
+  ];
+  for (const [i, [title, names]] of groups.entries()) {
+    const plan_id = await post({
+      op: "plan",
+      title,
+      start_date: "2026-12-01",
+      end_date: "2026-12-31",
+      priority: 2,
+      estimated_minutes: 300,
+      success_criteria: "검증용 계획",
+    });
+    ids.push(plan_id);
+    for (const [j, title] of names.entries()) {
+      const due_date =
+        "2026-12-" +
+        [
+          [18, 18, 22, 10, 6, 24],
+          [18, 4, 16, 10, 21],
+          [18, 8, 26, 11, 29],
+        ][i][j]
+          .toString()
+          .padStart(2, "0");
+      const task_id = await post({
+        op: "task",
+        plan_id,
+        title,
+        due_date,
+        estimated_minutes: [60, 45, 30][i],
+        priority: 3 - i,
+        tags: "",
+      });
+      if (due_date < day || (i === 0 && j === 1))
+        await post({ op: "complete", plan_id, task_id, done: true });
+    }
+  }
+  await p.goto("/?day=" + day);
+  await expect(p.locator(".planCard")).toHaveCount(3);
+  await expect(p.locator(".agendaItem")).toHaveCount(4);
+  await p.evaluate(() => document.fonts.ready);
+  await p.screenshot({ path: "test-results/home.png", fullPage: true });
+  await p.setViewportSize({ width: 390, height: 844 });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await p.screenshot({ path: "test-results/home-mobile.png", fullPage: true });
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await click("다음 달");
+  await expect(p.locator(".calendar h2")).toHaveText("2027년 1월");
+  await click("이전 달");
+  await click("2026-12-10 마감 2건");
+  await expect(p.locator(".agendaItem")).toHaveCount(2);
+  await click("할 일 추가");
+  await expect(p.locator("[name=due_date]")).toHaveValue("2026-12-10");
+  await p.locator("[name=plan_id]").selectOption(ids[1]);
+  await p.locator("[name=title]").fill("연동 확인");
+  await p.locator("[name=hours]").fill("2");
+  await click("할 일 저장");
+  await expect(p.locator(".agendaItem")).toHaveCount(3);
+  await p.reload();
+  await expect(p.locator(".agendaItem")).toHaveCount(3);
+  await click("2026-12-18 마감 4건");
+  await p
+    .locator(".agendaLink")
+    .filter({ hasText: "회고 집계 검증하기" })
+    .click();
+  await expect(p.locator("h1")).toHaveText("ALEPH 과제 수행");
+  await expect(p.locator(".sheet h3")).toHaveText("회고 집계 검증하기");
+  await click("Home 홈");
+  await p.getByRole("checkbox", { name: "저녁 산책 완료" }).click();
+  await expect(
+    p.getByRole("checkbox", { name: "저녁 산책 완료" }),
+  ).toBeChecked();
+  await click("운동 습관 만들기 See 회고");
+  await expect(p.locator(".stats button").nth(1)).toContainText("3개");
+  await click("Home 홈");
+  await click("손해사정사 시험 준비 Plan 계획");
+  await expect(p.locator(".task")).toHaveCount(6);
+  await expect(p.locator(".task").filter({ hasText: "연동 확인" })).toHaveCount(
+    0,
+  );
+  await click("Home 홈");
+  await click("See 회고");
+  await p.getByRole("dialog").getByText("ALEPH 과제 수행").click();
+  await expect(p.locator(".stats button").nth(0)).toContainText("6개");
+  await expect(p.locator(".stats button").nth(1)).toContainText("3개");
+  for (const plan_id of ids)
+    await post({ op: "deletePlan", plan_id, revision: 1 });
+});
 test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: p, request }) => {
   const errors = [];
   const leaked = /DATABASE_URL|sb_secret_|postgres(ql)?:\/\//i;
@@ -233,6 +362,8 @@ test("조회 오류 후 재시도", async ({ page }) => {
   await page.getByText("다시 시도").click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "새 계획", exact: true }),
+    page
+      .getByRole("banner")
+      .getByRole("button", { name: "계획 추가", exact: true }),
   ).toBeEnabled();
 });
