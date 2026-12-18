@@ -10,7 +10,9 @@
     "e2e": "playwright test",
     "check:secrets": "node tests/check-secrets.mjs",
     "start": "npm run build && vite preview --host 127.0.0.1",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "db:check": "node --env-file-if-exists=.env.local db/migrate.js --check",
+    "build:deploy": "npm run build && node db/migrate.js --deploy"
   },
   "dependencies": {
     "@fontsource/noto-sans-kr": "^5.3.2",

@@ -7,6 +7,7 @@ export function connection() {
   if (!db)
     db = postgres(url, {
       max: 3,
+      max_pipeline: 1,
       prepare: false,
       ssl: local ? false : "verify-full",
       connect_timeout: 7,

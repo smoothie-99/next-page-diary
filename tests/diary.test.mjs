@@ -1,3 +1,4 @@
+import { verifyDiary } from "../db/check.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -144,4 +145,16 @@ test("삭제 제외, 중복 막힘, 완료·취소·재전송, 날짜 경계, �
     50,
   );
   await assert.rejects(send({ op: "deleteReview", id: source, plan_id }));
+});
+test("배포 연결 검사 뒤 기존 기록과 중복 방지 키가 그대로 유지된다", async () => {
+  const records = () =>
+    tx(async (q) => ({
+      data: await snapshot(q),
+      keys: await q(
+        "SELECT request_key FROM nextpage.write_requests ORDER BY request_key",
+      ),
+    }));
+  const before = await records();
+  await verifyDiary(tx);
+  assert.deepEqual(await records(), before);
 });
