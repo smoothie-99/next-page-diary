@@ -158,3 +158,72 @@ test("배포 연결 검사 뒤 기존 기록과 중복 방지 키가 그대로 �
   await verifyDiary(tx);
   assert.deepEqual(await records(), before);
 });
+
+test("서버 타이머 시작·중복 시작·일시정지·이어하기·완료와 실행 구간 보존", async () => {
+  const p = await send({ ...plan, title: "타이머 검증" });
+  const task_id = await send({ ...task, plan_id: p });
+  const command = (op, extra = {}) =>
+    send({ op, plan_id: p, task_id, ...extra });
+  const read = async () => {
+    const d = await tx(snapshot);
+    return {
+      task: d.tasks.find((t) => t.id === task_id),
+      logs: d.execution_logs.filter(
+        (l) => l.task_id === task_id && !l.deleted_at,
+      ),
+      data: d,
+    };
+  };
+  await command("startTimer");
+  const running = await read();
+  assert.ok(running.task.timer_started_at);
+  await command("startTimer");
+  assert.equal(
+    (await read()).task.timer_started_at,
+    running.task.timer_started_at,
+  );
+  await tx((q) =>
+    q(
+      "UPDATE nextpage.tasks SET timer_started_at=date_trunc('second',clock_timestamp()) - interval '125 seconds' WHERE id=$1",
+      [task_id],
+    ),
+  );
+  await Promise.all([command("pauseTimer"), command("pauseTimer")]);
+  let paused = await read();
+  assert.equal(paused.task.timer_started_at, null);
+  assert.equal(paused.logs.length, 1);
+  assert.equal(paused.logs[0].source, "timer");
+  assert.equal(paused.logs[0].actual_minutes, 2);
+  await command("logNote", {
+    id: paused.logs[0].id,
+    revision: 1,
+    blocker_reason: "환경 확인",
+    category: "환경 설정",
+  });
+  assert.equal((await read()).logs[0].started_at, paused.logs[0].started_at);
+  await command("startTimer");
+  await tx((q) =>
+    q(
+      "UPDATE nextpage.tasks SET timer_started_at=date_trunc('second',clock_timestamp()) - interval '61 seconds' WHERE id=$1",
+      [task_id],
+    ),
+  );
+  await Promise.all([
+    command("complete", { done: true }),
+    command("complete", { done: true }),
+  ]);
+  const completed = await read();
+  assert.equal(completed.task.timer_started_at, null);
+  assert.equal(completed.logs.length, 2);
+  assert.equal(summary(completed.data, p).metrics.actual, 3);
+  assert.equal(summary(completed.data, p).metrics.done, 1);
+  assert.equal(summary(completed.data, p).metrics.blocked, 1);
+  await assert.rejects(command("startTimer"));
+  await command("complete", { done: false });
+  await command("startTimer");
+  await command("deleteTask", { revision: 1 });
+  const deleted = await read();
+  assert.ok(deleted.task.deleted_at);
+  assert.equal(deleted.task.timer_started_at, null);
+  assert.equal(deleted.logs.length, 3);
+});

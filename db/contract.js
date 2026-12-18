@@ -32,7 +32,10 @@ const contract = {
     period:
       "All active tasks of the selected plan by default. Optional due_date range inclusive on both ends. Include all active logs for those tasks.",
     unit: "minutes",
-    actual_minutes: "(ended_at-started_at) in whole minutes > 0",
+    actual_minutes:
+      "Manual logs: positive whole minutes. Timer logs: exact start/end seconds, duration rounded to nearest whole minute (zero allowed).",
+    timer:
+      "tasks.timer_started_at is a server timestamp; pause/complete inserts one closed timer log and clears the timestamp atomically.",
     today: "server time in Asia/Seoul",
   },
   rules: {

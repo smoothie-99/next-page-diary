@@ -101,6 +101,20 @@ export async function write(q, body) {
   );
   return result;
 }
+// The write-request lock serializes timer transitions, including repeated clicks.
+async function stopTimer(q, task) {
+  if (!task.timer_started_at) return;
+  await q(
+    `WITH stopped AS (
+    UPDATE nextpage.tasks SET timer_started_at=NULL WHERE id=$1 AND timer_started_at IS NOT NULL RETURNING id
+  ), duration AS (
+    SELECT id, $2::timestamptz AS started_at, greatest($2::timestamptz, date_trunc('second', clock_timestamp())) AS ended_at FROM stopped
+  )
+  INSERT INTO nextpage.execution_logs(task_id, started_at, ended_at, actual_minutes, source)
+  SELECT id, started_at, ended_at, round(extract(epoch FROM ended_at-started_at)/60)::int, 'timer' FROM duration`,
+    [task.id, task.timer_started_at],
+  );
+}
 async function apply(q, b) {
   const data = await snapshot(q);
   const find = (table, id) => {
@@ -179,6 +193,10 @@ async function apply(q, b) {
           .map((v) => v.version),
       ),
     );
+    for (const task of data.tasks.filter(
+      (t) => t.plan_id === p.id && !t.deleted_at,
+    ))
+      await stopTimer(q, task);
     await q(
       "UPDATE nextpage.plans SET deleted_at=now(),source_review_id=NULL WHERE id=$1",
       [p.id],
@@ -245,26 +263,55 @@ async function apply(q, b) {
   }
   const t = find("tasks", b.task_id);
   check(t.plan_id === p.id);
+  if (op === "startTimer") {
+    check(
+      !data.task_completions.some((c) => c.task_id === t.id && !c.revoked_at),
+      "완료한 일은 완료 취소 후 시작하세요.",
+      409,
+    );
+    if (!t.timer_started_at)
+      await q(
+        "UPDATE nextpage.tasks SET timer_started_at=date_trunc('second',clock_timestamp()) WHERE id=$1",
+        [t.id],
+      );
+    return t.id;
+  }
+  if (op === "pauseTimer") {
+    await stopTimer(q, t);
+    return t.id;
+  }
   if (op === "deleteTask") {
     version(t.revision);
+    await stopTimer(q, t);
     await q("UPDATE nextpage.tasks SET deleted_at=now() WHERE id=$1", [t.id]);
     return t.id;
   }
   if (op === "complete") {
     check(typeof b.done === "boolean");
-    if (b.done)
+    if (b.done) {
+      await stopTimer(q, t);
       await q(
         "INSERT INTO nextpage.task_completions(task_id) VALUES($1) ON CONFLICT DO NOTHING",
         [t.id],
       );
-    else
+    } else
       await q(
         "UPDATE nextpage.task_completions SET revoked_at=now() WHERE task_id=$1 AND revoked_at IS NULL",
         [t.id],
       );
     return t.id;
   }
-  check(op === "log" || op === "deleteLog");
+  check(op === "log" || op === "deleteLog" || op === "logNote");
+  if (op === "logNote") {
+    const l = find("execution_logs", id);
+    check(l.task_id === t.id);
+    version(l.revision);
+    const reason = str(b.blocker_reason, 500, true);
+    return getId(
+      "UPDATE nextpage.execution_logs SET blocker_reason=$1,category=$2,revision=revision+1 WHERE id=$3",
+      [reason, reason ? str(b.category, 40, true) : null, id],
+    );
+  }
   if (id || op === "deleteLog") {
     const l = find("execution_logs", id);
     check(l.task_id === t.id);
@@ -293,7 +340,7 @@ async function apply(q, b) {
       [...values, t.id],
     );
   return getId(
-    "UPDATE nextpage.execution_logs SET started_at=$1,ended_at=$2,actual_minutes=$3,blocker_reason=$4,category=$5,revision=revision+1 WHERE id=$6",
+    "UPDATE nextpage.execution_logs SET source='manual',started_at=$1,ended_at=$2,actual_minutes=$3,blocker_reason=$4,category=$5,revision=revision+1 WHERE id=$6",
     [...values, id],
   );
 }

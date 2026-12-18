@@ -782,3 +782,92 @@ dialog .intro li {
   padding: 12px;
   gap: 2px;
 }
+
+.timerPanel {
+  display: grid;
+  gap: 10px;
+  background: #f8faf4;
+  border: 1px solid #cdd7cb;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 12px 0 20px;
+}
+.timerPanel.isRunning {
+  border-color: var(--green);
+  background: #f4f9f4;
+}
+.timerState {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 700;
+  color: var(--green);
+}
+.timerDot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #218458;
+  margin-right: 3px;
+  flex: none;
+  animation: timerPulse 2s ease-in-out infinite;
+}
+@keyframes timerPulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .timerDot {
+    animation: none;
+  }
+}
+.timerClock {
+  font-size: clamp(26px, 4vw, 38px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--green);
+}
+.timerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.timerActions button {
+  flex: 1;
+}
+.timerQuick {
+  color: var(--green);
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  min-height: 32px;
+  padding: 4px;
+  border: 1px solid #a9bcb0;
+  border-radius: 8px;
+}
+.timerQuick:hover {
+  background: #d9e8da;
+}
+.task .pick {
+  min-width: 0;
+}
+.manualLabel {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--green);
+  margin-bottom: 5px;
+}
+.timerStatus {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+@media (min-width: 1051px) {
+  .timerTask .pick {
+    grid-template-columns: minmax(0, 1fr) 76px 57px 70px 34px;
+    gap: 3px;
+  }
+}

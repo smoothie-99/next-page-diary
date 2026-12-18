@@ -2,7 +2,6 @@ import { connection, transaction } from "../server/postgres.js";
 import { readFile } from "node:fs/promises";
 import { verifyDiary } from "./check.js";
 
-const deploy = process.argv.includes("--deploy");
 const checkOnly = process.argv.includes("--check");
 let db;
 let stage = "connect";
@@ -32,10 +31,8 @@ try {
       ? "node+supabase"
       : "node";
   console.log("NextPage DB trust", trust);
-  const [schema] =
-    await db`SELECT to_regnamespace('nextpage') IS NOT NULL AS present`;
-  // Automatic deploys may initialize a new schema, never change an existing one.
-  if (!checkOnly && (!deploy || !schema.present)) {
+  // Apply idempotent schema additions on fresh and existing DBs.
+  if (!checkOnly) {
     stage = "schema";
     await db
       .unsafe(await readFile(new URL("./schema.sql", import.meta.url), "utf8"))

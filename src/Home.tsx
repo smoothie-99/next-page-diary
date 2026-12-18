@@ -174,6 +174,9 @@ export default function Home({
                   >
                     <span>
                       <small>{plan.title}</small>
+                      {!task.done && task.timer_started_at && (
+                        <i className="timerDot" aria-label="실행 중" />
+                      )}
                       {task.title}
                     </span>
                     <b>{format(task.estimated_minutes)}</b>
@@ -327,6 +330,9 @@ export default function Home({
                       {plan.title}
                     </small>
                     <span className={task.done ? "strike" : ""}>
+                      {!task.done && task.timer_started_at && (
+                        <i className="timerDot" aria-label="실행 중" />
+                      )}
                       {task.title}
                     </span>
                   </span>

@@ -36,6 +36,23 @@ export async function verifyDiary(transaction) {
         started_at: date + "T10:00",
         ended_at: date + "T10:12",
       });
+      await save({ op: "startTimer", task_id });
+      // Verify the schema and timer write path without waiting or committing a probe.
+      const active = (await snapshot(q)).tasks.find((t) => t.id === task_id);
+      if (!active?.timer_started_at) throw Error("Timer start failed");
+      await save({ op: "pauseTimer", task_id });
+      const stopped = await snapshot(q);
+      if (
+        stopped.tasks.find((t) => t.id === task_id).timer_started_at ||
+        stopped.execution_logs.filter(
+          (l) => l.task_id === task_id && l.source === "timer",
+        ).length !== 1
+      )
+        throw Error("Timer pause failed");
+      // The timer probe may cross a minute on slow storage; use the actual closed duration.
+      const elapsed = stopped.execution_logs
+        .filter((l) => l.task_id === task_id && l.source === "timer")
+        .reduce((n, l) => n + l.actual_minutes, 0);
       await save({ op: "complete", task_id, done: true });
       const review = await save({
         op: "review",
@@ -47,7 +64,12 @@ export async function verifyDiary(transaction) {
         (r) => r.id === review && r.plan_id === plan_id,
       );
       const m = found?.metrics;
-      if (m?.count !== 1 || m.done !== 1 || m.actual !== 12 || m.diff !== 2)
+      if (
+        m?.count !== 1 ||
+        m.done !== 1 ||
+        m.actual !== 12 + elapsed ||
+        m.diff !== 2 + elapsed
+      )
         throw Error("Review mismatch");
       throw rollback;
     });
