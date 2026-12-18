@@ -166,6 +166,14 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
     await fill("minutes", String(n % 60));
   };
   const read = async () => await (await request.get("/api/diary")).json();
+  const aligned = async (selector) => {
+    const xs = await p
+      .locator(selector)
+      .evaluateAll((items) => items.map((e) => e.getBoundingClientRect().x));
+    expect(xs.length).toBeGreaterThan(1);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(1);
+    return xs[0];
+  };
   await p.goto("/");
   await expect(p.locator(".intro li")).toHaveCount(3);
   await expect(p.locator(".welcome .landscape")).toHaveCount(1);
@@ -256,6 +264,7 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
     "true",
   );
   await p.locator(".toast").waitFor({ state: "hidden" });
+  const doDateX = await aligned(".task .taskDue");
   await p.screenshot({ path: "test-results/start.png", fullPage: true });
   const marker = '<script type="text/plain">diary text</script>';
   for (let i = 0; i < 5; i++) {
@@ -292,6 +301,14 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
   await p.screenshot({ path: "test-results/do.png", fullPage: true });
   await click("완료 4");
   await expect(p.locator(".task")).toHaveCount(4);
+  expect(await aligned(".task .taskDue")).toBeCloseTo(doDateX);
+  await p.locator("details.space summary").click();
+  for (const c of ["historyDate", "historyTitle", "historyDuration"])
+    await aligned("button.timeline ." + c);
+  await p.screenshot({
+    path: "test-results/aligned-history.png",
+    fullPage: true,
+  });
   await click("Plan 계획");
   await expect(p.locator(".task")).toHaveCount(5);
   await click("Do 실행");
@@ -316,6 +333,7 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
   await p.evaluate(() => document.fonts.ready);
   await expect(p.locator(".landscape")).toHaveCount(0);
   await expect(p.locator(".planProgress strong")).toHaveText("80%");
+  expect(await aligned(".task .taskDue")).toBeCloseTo(doDateX);
   await p.screenshot({ path: "test-results/plan.png", fullPage: true });
   await click("See 회고");
   await expect(p.locator(".stats")).toContainText("+20분");
@@ -331,6 +349,7 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
     await p.locator(".stats button").nth(i).click();
     await expect(p.locator("button.ledger")).toHaveCount(count);
   }
+  await aligned("button.ledger .ledgerDate");
   await p.locator("button.ledger").first().click();
   await expect(p.getByRole("dialog")).toContainText("1시간 15분");
   await click("닫기");
@@ -344,15 +363,17 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
   expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
   );
+  await aligned("button.ledger .ledgerDate");
   await p.screenshot({ path: "test-results/mobile.png", fullPage: true });
   await click("다음 계획에 반영하기");
   await fill("title", "후속 계획");
   await estimate(90);
   await click("계획 저장");
   await expect(p.locator(".note")).toContainText("API 응답 예시");
+  await click("내보내기");
   const [download] = await Promise.all([
     p.waitForEvent("download"),
-    click("내보내기"),
+    click("JSON 내보내기"),
   ]);
   const file = JSON.parse(
     await (
@@ -361,6 +382,24 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
   );
   expect(file).toEqual(await read());
   expect(file.reviews.at(-1).metrics.actual).toBe(320);
+  await click("내보내기");
+  const [txt] = await Promise.all([
+    p.waitForEvent("download"),
+    click("TXT 내보내기"),
+  ]);
+  expect(txt.suggestedFilename()).toMatch(/\.txt$/);
+  const txtContent = await (
+    await import("node:fs/promises")
+  ).readFile(await txt.path(), "utf8");
+  expect(txtContent).toContain("PLAN · 계획 수정 이력");
+  expect(txtContent).toContain("DO · 실행 기록");
+  expect(txtContent).toContain("SEE · 회고 및 다음 계획");
+  expect(txtContent).toContain("320분");
+  expect(txtContent).toContain(plan_id);
+  expect(txtContent).toContain(marker);
+  const txtResponse = await request.get("/api/diary?export=txt");
+  expect(txtResponse.headers()["content-type"]).toContain("text/plain");
+  expect(txtResponse.headers()["x-content-type-options"]).toBe("nosniff");
   await p.getByLabel("계획 선택").selectOption(plan_id);
   expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,

@@ -1,0 +1,205 @@
+/* Shared, left-aligned columns. Reserve both action slots even when empty. */
+.taskList,
+#evidence {
+  min-width: 0;
+  container-type: inline-size;
+}
+.taskList .task,
+.taskList .taskHead {
+  display: grid;
+  grid-template-columns: 21px minmax(0, 1fr) 64px;
+  gap: 6px;
+  align-items: start;
+  padding: 10px 5px;
+}
+.taskList .taskHead {
+  border-bottom: 1px solid var(--rule);
+  color: #625e54;
+  font-size: 11px;
+  padding-bottom: 6px;
+}
+.taskList .taskColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px 77px 66px 48px;
+  grid-template-areas: "title badges date estimate priority";
+  gap: 6px;
+  align-items: start;
+  justify-items: start;
+  justify-content: stretch;
+  padding: 0;
+  text-align: left;
+  min-width: 0;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.taskList .taskColumns > * {
+  min-width: 0;
+}
+.taskList .taskColumns > .taskTitle {
+  grid-area: title;
+}
+.taskList .badges {
+  grid-area: badges;
+}
+.taskDue {
+  grid-area: date;
+  font-variant-numeric: tabular-nums;
+}
+.taskDue > span {
+  display: block;
+  white-space: nowrap;
+}
+.dueNote {
+  font-size: 11px;
+}
+.taskEstimate {
+  grid-area: estimate;
+}
+.taskPriority {
+  grid-area: priority;
+}
+.taskList .taskActions {
+  display: grid;
+  grid-template-columns: repeat(2, 30px);
+  gap: 4px;
+  align-items: start;
+}
+.taskList .taskActions button {
+  width: 30px;
+  height: 30px;
+  padding: 4px;
+}
+.taskList .taskEdit {
+  grid-column: 2;
+  grid-row: 1;
+}
+.taskList .task .box {
+  margin-top: 2px;
+}
+.taskList .badges .tag {
+  padding-inline: 4px;
+  font-size: 11px;
+  max-width: 100%;
+}
+.taskList .timeline {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr) 80px 18px;
+  gap: 8px;
+  align-items: start;
+  text-align: left;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+.historyHead {
+  color: #625e54;
+  font-size: 12px;
+}
+.historyDate {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.historyDate span,
+.historyDate small {
+  display: block;
+}
+.historyDate small {
+  color: #625e54;
+  font-size: 11px;
+}
+.historyDuration {
+  font-size: 13px;
+}
+#evidence .ledger {
+  grid-template-columns: minmax(0, 1fr) 82px 65px 65px 59px 18px;
+  align-items: start;
+  justify-items: start;
+  justify-content: stretch;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+#evidence .ledger > span {
+  width: 100%;
+  min-width: 0;
+}
+.ledgerDate {
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.exportChoices {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.exportChoice {
+  width: 100%;
+  padding: 15px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  text-align: left;
+  justify-content: flex-start;
+}
+.exportChoice > span {
+  flex: 1;
+  min-width: 0;
+}
+.exportChoice small {
+  display: block;
+  color: #625e54;
+}
+@container (max-width: 540px) {
+  .taskList .taskColumns {
+    grid-template-columns: minmax(0, 1fr) 77px 60px 46px;
+    grid-template-areas: "title title title title" "badges date estimate priority";
+    font-size: 13px;
+  }
+  .taskList .taskHead .taskTitle {
+    display: none;
+  }
+  .taskList .taskHead .taskColumns {
+    grid-template-areas: "badges date estimate priority";
+    font-size: 10px;
+  }
+  #evidence .ledger {
+    grid-template-columns:
+      78px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+      14px;
+    font-size: 12px;
+  }
+  #evidence .ledgerTitle {
+    grid-column: 1 / -1;
+  }
+  #evidence .head .ledgerTitle {
+    display: none;
+  }
+}
+@container (max-width: 370px) {
+  .taskList .task,
+  .taskList .taskHead {
+    grid-template-columns: 21px minmax(0, 1fr) 30px;
+  }
+  .taskList .taskActions {
+    grid-template-columns: 30px;
+  }
+  .taskList .taskEdit {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .taskList .taskColumns {
+    grid-template-columns: minmax(0, 1fr) 73px 49px 30px;
+    gap: 4px;
+  }
+  .taskList .timerStatus {
+    white-space: normal;
+  }
+  .taskList .timeline {
+    grid-template-columns: 110px minmax(0, 1fr) 50px 14px;
+    gap: 5px;
+  }
+  .historyDate {
+    font-size: 11px;
+  }
+  .historyDate small {
+    font-size: 10px;
+  }
+}
