@@ -626,3 +626,231 @@ img[src="/review.webp"] {
 .estimated {
   background: #ab9c80;
 }
+.formHint,
+.hint,
+.comparePick small,
+.intro small {
+  color: #5b6257;
+  font-size: 14px;
+}
+.duration {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.duration legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.duration > div,
+.duration label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.duration label {
+  flex: 1;
+}
+.duration input {
+  padding-inline: 6px;
+}
+.historyDialog {
+  width: min(92%, 740px);
+}
+.comparePick,
+.compareTable > div {
+  display: grid;
+  grid-template-columns: 1fr 24px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.comparePick {
+  margin: 22px 0;
+  padding: 18px;
+  background: var(--sage);
+  border-radius: 10px;
+}
+.comparePick select {
+  font-weight: bold;
+}
+.compareTable {
+  margin-top: 8px;
+}
+.compareTable > div,
+.revision,
+.original {
+  padding: 14px 4px;
+  border-top: 1px solid var(--rule);
+}
+.compareTable small {
+  grid-column: 1/-1;
+  color: #5b6257;
+}
+.compareTable .changed span:last-child {
+  font-weight: bold;
+  color: var(--green);
+  background: var(--sage);
+  padding: 9px;
+  border-radius: 6px;
+}
+.compareTable .changed span:first-of-type {
+  color: #795646;
+}
+.compareTable svg,
+.comparePick svg {
+  color: var(--green);
+}
+.revision {
+  width: 100%;
+  text-align: left;
+}
+.intro {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 960px;
+  margin: 28px auto;
+  padding: 0;
+  text-align: left;
+  list-style: none;
+  gap: 14px;
+}
+.intro li {
+  display: grid;
+  gap: 9px;
+  align-content: start;
+  padding: 22px;
+  border-radius: 12px;
+  background: var(--sage);
+}
+.intro li:nth-child(2) {
+  background: #f1ebdf;
+}
+.intro span {
+  font-size: 18px;
+  font-weight: bold;
+}
+.empty {
+  padding-top: 24px;
+}
+.empty img {
+  max-width: 220px;
+}
+.empty h1 {
+  font-size: clamp(24px, 3vw, 40px);
+}
+.switch {
+  border: 1px solid #bcc8b8;
+  background: #eef2e7;
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 14px;
+}
+.overview h2 {
+  margin-bottom: 12px;
+}
+.overview .between {
+  border-bottom: 1px solid var(--rule);
+  padding-block: 10px;
+}
+.current {
+  margin-top: 20px;
+}
+.current h3 {
+  margin: 4px 0;
+}
+.current p {
+  margin: 0;
+}
+.current button {
+  width: 100%;
+  margin: 18px 0 0;
+}
+.hint {
+  margin: 12px 0;
+}
+.scopes {
+  display: flex;
+  gap: 7px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.scopes button {
+  font-size: 14px;
+  border: 1px solid #bfc5b9;
+  padding: 6px 14px;
+  border-radius: 20px;
+}
+.scopes button[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
+summary {
+  cursor: pointer;
+  color: var(--green);
+}
+.stats strong {
+  font-size: clamp(17px, 1.65vw, 26px);
+}
+@media (min-width: 1051px) {
+  .pick {
+    grid-template-columns: 1fr 15% 80px 90px 34px;
+  }
+}
+@media (max-width: 770px) {
+  .intro {
+    grid-template-columns: 1fr;
+    gap: 9px;
+    margin: 16px auto;
+  }
+  .intro li {
+    padding: 13px;
+    gap: 3px;
+  }
+  .empty img {
+    max-width: 134px;
+  }
+  .empty {
+    padding-top: 12px;
+  }
+  .empty button {
+    margin-top: 14px;
+  }
+  .historyDialog {
+    padding: 16px;
+  }
+  .comparePick,
+  .compareTable > div {
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+  }
+  .comparePick {
+    padding: 8px;
+  }
+  .comparePick small {
+    font-size: 11px;
+  }
+  .comparePick select {
+    font-size: 14px;
+    padding: 8px 3px;
+  }
+  .stats strong {
+    font-size: 16px;
+  }
+  .ledger {
+    grid-template-columns: 1fr repeat(3, 18%) 13px;
+  }
+}
+dialog .intro {
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 15px 0;
+}
+dialog .intro li {
+  padding: 12px;
+  gap: 2px;
+}
+.hero .tools {
+  gap: 8px;
+}

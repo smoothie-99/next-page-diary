@@ -13,20 +13,56 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
     p.getByRole("button", { name, exact: true }).click({ timeout: 4000 });
   const fill = (name, v) =>
     p.locator('[name="' + name + '"]').fill(v, { timeout: 4000 });
+  const estimate = async (n) => {
+    await fill("hours", String(Math.floor(n / 60)));
+    await fill("minutes", String(n % 60));
+  };
   const read = async () => await (await request.get("/api/diary")).json();
   await p.goto("/");
+  await expect(p.locator(".intro li")).toHaveCount(3);
+  await p.evaluate(() => document.fonts.ready);
+  await p.screenshot({ path: "test-results/welcome.png", fullPage: true });
   await click("첫 계획 만들기");
   await fill("title", "다이어리 개발하기");
   await fill("success_criteria", "계획부터 회고까지 직접 기록하고 배포하기");
   await fill("start_date", "2026-12-14");
   await fill("end_date", "2026-12-20");
-  await fill("estimated_minutes", "300");
+  await estimate(300);
   await click("계획 저장");
+  await click("사용 방법");
+  await expect(p.locator("dialog .intro li")).toHaveCount(3);
+  await click("닫기");
   await click("편집");
-  await fill("estimated_minutes", "330");
+  await estimate(330);
   await click("계획 저장");
   await click("수정 이력");
-  await expect(p.getByRole("dialog")).toContainText("300분");
+  await expect(p.locator(".compareTable .changed")).toHaveCount(1);
+  await expect(p.locator(".compareTable")).toContainText("5시간 30분");
+  await click("전체 항목 보기");
+  await expect(p.locator(".compareTable>div")).toHaveCount(6);
+  await click("닫기");
+  await click("편집");
+  await expect(p.locator("[name=hours]")).toHaveValue("5");
+  await expect(p.locator("[name=minutes]")).toHaveValue("30");
+  await fill("end_date", "2026-12-21");
+  await fill(
+    "change_reason",
+    "주말에 최종 검증할 시간을 확보하기 위해 하루 연장",
+  );
+  await click("계획 저장");
+  await click("수정 이력");
+  await expect(p.locator(".compareTable .changed")).toHaveCount(2);
+  await p.locator(".toast").waitFor({ state: "hidden" });
+  await p.screenshot({ path: "test-results/history.png", fullPage: true });
+  await p.getByRole("button", { name: /v2 → v3/ }).click();
+  await expect(p.locator(".compareTable .changed")).toHaveCount(1);
+  await p.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await p
+      .locator("dialog")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  await p.setViewportSize({ width: 1280, height: 800 });
   await click("닫기");
   const plan_id = new URL(p.url()).searchParams.get("plan");
   const titles = [
@@ -41,7 +77,7 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
     await fill("title", title);
     await fill("due_date", "2026-12-" + [14, 15, 16, 18, 20][i]);
     await fill("tags", ["DB", "UI", "API", "검증", "배포"][i]);
-    await fill("estimated_minutes", String([60, 75, 60, 60, 45][i]));
+    await estimate([60, 75, 60, 60, 45][i]);
     await click("할 일 저장");
     await expect(p.locator(".task")).toHaveCount(i + 1);
   }
@@ -54,7 +90,7 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
   await click("초기화");
   await click("필터");
   await p.getByLabel("정렬 기준").selectOption("time");
-  await expect(p.locator(".task").first()).toContainText("75분");
+  await expect(p.locator(".task").first()).toContainText("1시간 15분");
   await p.getByLabel("정렬 기준").selectOption("due");
   const title = titles[0];
   await p.getByRole("checkbox").first().click();
@@ -65,9 +101,16 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
   await fill("tags", "DB, 설계");
   await click("할 일 저장");
   await expect(p.locator(".task").first()).toContainText("DB설계");
+  await click("실행 기록하기");
+  await expect(p.getByRole("button", { name: "Do 실행" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await p.locator(".toast").waitFor({ state: "hidden" });
+  await p.screenshot({ path: "test-results/start.png", fullPage: true });
   const marker = '<script type="text/plain">diary text</script>';
   for (let i = 0; i < 5; i++) {
-    await p.locator(".pick").nth(i).click();
+    await p.locator(".pick").first().click();
     await fill("started_at", "2026-12-1" + (4 + i) + "T10:00");
     await fill(
       "ended_at",
@@ -81,21 +124,45 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
       await p.locator("[name=category]").selectOption("기술적 오류");
     }
     await click("실행 기록 저장");
-    await expect(p.locator("h4")).toContainText("1건");
+    await expect(p.locator(".task")).toHaveCount(4 - i);
+    await expect(p.locator(".note")).toContainText(titles[i]);
+    await expect(p.locator(".scopes")).toContainText("진행 중 1");
     if (i < 4) {
-      await p.getByRole("checkbox").nth(i).click();
-      await expect(p.getByRole("checkbox").nth(i)).toBeChecked();
+      await click("완료 처리");
+      await expect(p.locator(".scopes")).toContainText("완료 " + (i + 1));
+      await expect(p.locator(".task")).not.toContainText([titles[i]]);
     }
   }
+  await click("미시작 0");
+  await expect(p.locator(".task")).toHaveCount(0);
+  await click("진행 중 1");
+  await expect(p.locator("h4")).toContainText("1건");
+  await expect(p.locator(".task")).toHaveCount(1);
+  await p.locator(".toast").waitFor({ state: "hidden" });
+  await p.screenshot({ path: "test-results/do.png", fullPage: true });
+  await click("완료 4");
+  await expect(p.locator(".task")).toHaveCount(4);
+  await click("Plan 계획");
+  await expect(p.locator(".task")).toHaveCount(5);
+  await click("Do 실행");
+  await expect(p.locator(".task")).toHaveCount(0);
+  await expect(p.getByRole("button", { name: "미시작 0" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await click("진행 중인 일 보기");
+  await expect(p.locator(".task")).toHaveCount(1);
   const original = await read();
   expect(JSON.stringify(original)).not.toMatch(leaked);
   await p.reload();
   await expect(p.locator(".task")).toHaveCount(5);
   expect(await read()).toEqual(original);
   await p.locator(".pick").nth(3).click();
+  await click("완료 기록 보기");
   await expect(p.locator("article")).toContainText(marker);
   expect(await p.locator("article script").count()).toBe(0);
-  await p.locator(".pick").nth(2).click();
+  await click("Plan 계획");
+  await p.locator(".pick").nth(4).click();
   await p.evaluate(() => document.fonts.ready);
   await p.screenshot({ path: "test-results/plan.png", fullPage: true });
   await click("See 회고");
@@ -113,7 +180,7 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
     await expect(p.locator("button.ledger")).toHaveCount(count);
   }
   await p.locator("button.ledger").first().click();
-  await expect(p.getByRole("dialog")).toContainText("75분");
+  await expect(p.getByRole("dialog")).toContainText("1시간 15분");
   await click("닫기");
   await fill("reflection", "응답 형식을 뒤늦게 확인해 연결과 검증이 늦어졌다.");
   await fill("improvement", "개발 전에 API 응답 예시를 먼저 정리하기");
@@ -128,7 +195,7 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
   await p.screenshot({ path: "test-results/mobile.png", fullPage: true });
   await click("다음 계획에 반영하기");
   await fill("title", "후속 계획");
-  await fill("estimated_minutes", "90");
+  await estimate(90);
   await click("계획 저장");
   await expect(p.locator(".note")).toContainText("API 응답 예시");
   const [download] = await Promise.all([

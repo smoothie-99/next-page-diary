@@ -104,12 +104,28 @@ type Action = Record<string, unknown>;
 type Save = (body: Action, after?: (id: string) => void) => void;
 const priorities = ["", "낮음", "보통", "높음"];
 const stamp = (s: string) => kst(s).replace("T", " ");
-const signed = (v: number) => (v > 0 ? "+" : "") + v + "분";
+function durationText(total: number) {
+  const n = Math.abs(total);
+  const parts = [
+    Math.floor(n / 60) ? Math.floor(n / 60) + "시간" : "",
+    n % 60 || !n ? (n % 60) + "분" : "",
+  ];
+  return (total < 0 ? "−" : "") + parts.filter(Boolean).join(" ");
+}
+const signed = (v: number) => (v > 0 ? "+" : "") + durationText(v);
 const dateText = (s: string) => s.replaceAll("-", ".");
 const fields = (e: FormEvent<HTMLFormElement>) => {
   e.preventDefault();
+  const values = new FormData(e.currentTarget);
+  if (values.has("hours")) {
+    const total =
+      Number(values.get("hours")) * 60 + Number(values.get("minutes"));
+    values.set("estimated_minutes", String(total));
+    values.delete("hours");
+    values.delete("minutes");
+  }
   return Object.fromEntries(
-    [...new FormData(e.currentTarget)].map(([k, v]) => [
+    [...values].map(([k, v]) => [
       k,
       ["priority", "estimated_minutes"].includes(k) ? Number(v) : String(v),
     ]),
@@ -129,7 +145,12 @@ function Dialog({
     ref.current?.showModal();
   }, []);
   return (
-    <dialog ref={ref} aria-label={title} onCancel={close}>
+    <dialog
+      className={title === "수정 이력" ? "historyDialog" : ""}
+      ref={ref}
+      aria-label={title}
+      onCancel={close}
+    >
       <div className="between">
         <h2>{title}</h2>
         <button aria-label="닫기" onClick={close}>
@@ -138,6 +159,178 @@ function Dialog({
       </div>
       {children}
     </dialog>
+  );
+}
+function DurationInput({ value = 0 }: { value?: number }) {
+  const [hours, setHours] = useState(String(Math.floor(value / 60)));
+  const [minutes, setMinutes] = useState(String(value % 60));
+  const total = Number(hours) * 60 + Number(minutes);
+  return (
+    <fieldset className="duration">
+      <legend>예상 시간</legend>
+      <div>
+        <label>
+          <input
+            type="number"
+            name="hours"
+            aria-label="예상 시간의 시간"
+            min={0}
+            max={8760}
+            value={hours}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => setHours(e.target.value)}
+          />
+          시간
+        </label>
+        <label>
+          <input
+            type="number"
+            name="minutes"
+            aria-label="예상 시간의 분"
+            min={total ? 0 : 1}
+            required={!Number(hours)}
+            max={Number(hours) === 8760 ? 0 : 59}
+            value={minutes}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => setMinutes(e.target.value)}
+          />
+          분
+        </label>
+      </div>
+    </fieldset>
+  );
+}
+function Comparison({ versions }: { versions: Plan[] }) {
+  const [right, setRight] = useState(versions.length - 1);
+  const [left, setLeft] = useState(0);
+  const one = versions[left],
+    two = versions[right];
+  const [all, toggle] = useState(false);
+  const rows = [
+    ["title", "계획 이름"],
+    ["start_date", "시작일"],
+    ["end_date", "종료일"],
+    ["priority", "우선순위"],
+    ["success_criteria", "성공 기준"],
+    ["estimated_minutes", "예상 시간"],
+  ] as const;
+  const changes = rows.filter(([key]) => one[key] !== two[key]);
+  const showAll = all || !changes.length;
+  const label = (i: number) =>
+    "v" +
+    (i + 1) +
+    (i === 0 ? " · 최초" : i === versions.length - 1 ? " · 현재" : "");
+  const value = (v: Plan, key: (typeof rows)[number][0]) =>
+    key === "priority"
+      ? priorities[v.priority]
+      : key === "estimated_minutes"
+        ? durationText(v.estimated_minutes)
+        : v[key];
+  if (versions.length === 1)
+    return (
+      <>
+        <p>
+          아직 수정한 내용이 없어요. 계획을 편집하면 바뀐 항목을 비교할 수
+          있어요.
+        </p>
+        <h3>최초 계획 · {stamp(one.created_at)}</h3>
+        {rows.map(([key, name]) => (
+          <div className="between original" key={key}>
+            <b>{name}</b>
+            {value(one, key)}
+          </div>
+        ))}
+      </>
+    );
+  return (
+    <>
+      <div className="comparePick">
+        <label>
+          이전 계획
+          <select
+            value={left}
+            onChange={(e) => setLeft(Number(e.target.value))}
+          >
+            {versions.slice(0, right).map((_, i) => (
+              <option key={i} value={i}>
+                {label(i)}
+              </option>
+            ))}
+          </select>
+          <small>{stamp(one.created_at)}</small>
+        </label>
+        <ArrowRight />
+        <label>
+          비교할 계획
+          <select
+            value={right}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              setRight(v);
+              setLeft((i) => Math.min(i, v - 1));
+            }}
+          >
+            {versions.map(
+              (_, i) =>
+                i > 0 && (
+                  <option key={i} value={i}>
+                    {label(i)}
+                  </option>
+                ),
+            )}
+          </select>
+          <small>{stamp(two.created_at)}</small>
+        </label>
+      </div>
+      <div className="between">
+        <b>바뀐 항목 {changes.length}개</b>
+        {changes.length > 0 && changes.length < rows.length && (
+          <button onClick={() => toggle(!all)}>
+            {all ? "변경만 보기" : "전체 항목 보기"}
+          </button>
+        )}
+      </div>
+      <div className="compareTable">
+        {(showAll ? rows : changes).map(([key, name]) => (
+          <div key={key} className={one[key] !== two[key] ? "changed" : ""}>
+            <small>{name}</small>
+            <span>{value(one, key)}</span>
+            <ArrowRight />
+            <span>{value(two, key)}</span>
+          </div>
+        ))}
+      </div>
+      {two.change_reason && (
+        <p className="note">
+          v{two.version} 변경 이유 · {two.change_reason}
+        </p>
+      )}
+      {versions.length > 2 && (
+        <>
+          <h3>수정 내역</h3>
+          {versions
+            .slice(1)
+            .reverse()
+            .map((v) => (
+              <button
+                key={v.version}
+                className="between revision"
+                onClick={() => {
+                  setLeft(v.version - 2);
+                  setRight(v.version - 1);
+                  document.querySelector(".historyDialog")?.scrollTo(0, 0);
+                }}
+              >
+                <b>
+                  v{v.version - 1} → v{v.version}
+                </b>
+                {v.change_reason || "수정 전후 비교"}
+                <small>{stamp(v.created_at)}</small>
+              </button>
+            ))}
+        </>
+      )}
+    </>
   );
 }
 function Editor({
@@ -166,10 +359,22 @@ function Editor({
         })
       }
     >
+      {!item?.id && (
+        <small className="formHint">
+          {task
+            ? "선택한 계획 안에서 실제로 할 작업을 하나 적어 주세요."
+            : "하루 또는 여러 날의 목표를 적어 주세요. 저장한 뒤 세부 할 일을 추가할 수 있어요."}
+        </small>
+      )}
       {source && <p className="note">지난 회고 · {source.improvement}</p>}
       <label>
-        제목
+        {task ? "할 일 이름" : "계획 이름"}
         <input
+          placeholder={
+            task
+              ? "예) 보험계약법 기출 20문제 풀기"
+              : "예) 이번 주 손해사정사 1차 공부"
+          }
           autoFocus
           required
           name="title"
@@ -220,6 +425,7 @@ function Editor({
             <textarea
               required
               name="success_criteria"
+              placeholder="예) 기출 100문제를 풀고 오답을 정리하기"
               maxLength={500}
               defaultValue={plan?.success_criteria ?? source?.improvement}
             />
@@ -243,17 +449,7 @@ function Editor({
             ))}
           </select>
         </label>
-        <label>
-          예상 시간 (분)
-          <input
-            type="number"
-            required
-            name="estimated_minutes"
-            min={1}
-            max={525600}
-            defaultValue={item?.estimated_minutes}
-          />
-        </label>
+        <DurationInput value={item?.estimated_minutes} />
       </div>
       <button className="primary">{task ? "할 일" : "계획"} 저장</button>
       {item?.id && (
@@ -324,10 +520,10 @@ function Logs({ row, save }: { row: Row; save?: Save }) {
             </label>
           </div>
           <div className="between line">
-            <span>예상 {row.estimated_minutes}분</span>
+            <span>예상 {durationText(row.estimated_minutes)}</span>
             {duration > 0 ? (
               <>
-                <span>이번 실행 {duration}분</span>
+                <span>이번 실행 {durationText(duration)}</span>
                 <b className="tag">
                   저장 시{" "}
                   {signed(
@@ -378,14 +574,14 @@ function Logs({ row, save }: { row: Row; save?: Save }) {
         </form>
       )}
       <h4>
-        저장된 실행 {row.logs.length}건 · {row.actual}분
+        저장된 실행 {row.logs.length}건 · {durationText(row.actual)}
       </h4>
       {row.logs
         .slice()
         .reverse()
         .map((l) => (
           <article key={l.id}>
-            <b>{l.actual_minutes}분</b> · {stamp(l.started_at)} ~{" "}
+            <b>{durationText(l.actual_minutes)}</b> · {stamp(l.started_at)} ~{" "}
             {stamp(l.ended_at)}
             <p>
               {l.category} {l.blocker_reason}
@@ -426,14 +622,26 @@ function Tasks({
   save,
   edit,
   doTab,
+  go,
 }: {
   rows: Row[];
   plan: Plan;
   save: Save;
   edit: (row: Row) => void;
   doTab: boolean;
+  go: (tab: number) => void;
 }) {
   const [selected, select] = useState("");
+  const lastTab = useRef(doTab);
+  useEffect(() => {
+    if (doTab !== lastTab.current) {
+      lastTab.current = doTab;
+      if (!doTab) {
+        reset();
+        setScope("new");
+      } else reset();
+    }
+  }, [doTab]);
   const [query, search] = useState(""),
     [filters, filter] = useState(false),
     [status, state] = useState(""),
@@ -441,7 +649,52 @@ function Tasks({
     [tag, setTag] = useState(""),
     [day, setDay] = useState(""),
     [sort, order] = useState("due");
+  const [scope, setScope] = useState("new");
+  const [lastLogged, mark] = useState("");
+  const lastCount = useRef(rows.length);
+  useEffect(() => {
+    if (rows.length > lastCount.current)
+      switchView("new", rows[rows.length - 1].id);
+    lastCount.current = rows.length;
+  }, [rows.length]);
+  const pending = rows.filter((t) => !t.done);
+  const fresh = pending.filter((t) => !t.logs.length);
+  const recent = pending.find((t) => t.id === lastLogged && t.logs.length);
+  function reset() {
+    mark("");
+    search("");
+    state("");
+    rank("");
+    setTag("");
+    setDay("");
+    filter(false);
+  }
+  function switchView(next: string, id = "") {
+    reset();
+    select(id);
+    setScope(next);
+  }
+  function jump(id: string) {
+    switchView(
+      rows.find((t) => t.id === id)?.logs.length ? "active" : "new",
+      id,
+    );
+    go(1);
+    if (innerWidth < 820)
+      requestAnimationFrame(() =>
+        document
+          .querySelector(".sheet")
+          ?.scrollIntoView({ behavior: "smooth" }),
+      );
+  }
   const list = rows
+    .filter(
+      (t) =>
+        !doTab ||
+        (scope === "done"
+          ? t.done
+          : !t.done && (scope === "new" ? !t.logs.length : t.logs.length > 0)),
+    )
     .filter(
       (t) =>
         (!status ||
@@ -475,9 +728,17 @@ function Tasks({
       <section>
         <div className="between">
           <h2>
-            {doTab ? "실행할 일" : "할 일"}{" "}
+            {doTab
+              ? scope === "done"
+                ? "완료한 일"
+                : scope === "active"
+                  ? "진행 중인 일"
+                  : "시작할 일"
+              : "이 계획의 할 일"}{" "}
             <small>
-              {rows.filter((t) => t.done).length} / {rows.length}
+              {doTab
+                ? list.length + "개"
+                : rows.length - pending.length + " / " + rows.length + " 완료"}
             </small>
           </h2>
           <button
@@ -487,6 +748,58 @@ function Tasks({
             <Plus />할 일 추가
           </button>
         </div>
+        {doTab ? (
+          <>
+            <div className="scopes">
+              {[
+                ["new", "미시작", fresh.length],
+                ["active", "진행 중", pending.length - fresh.length],
+                ["done", "완료", rows.length - pending.length],
+              ].map(([k, name, n]) => (
+                <button
+                  key={k}
+                  aria-pressed={scope === k}
+                  onClick={() => switchView(String(k))}
+                >
+                  {name} {n}
+                </button>
+              ))}
+            </div>
+            <p className="hint">
+              {scope === "new"
+                ? "처음 기록한 일은 진행 중으로 이동해요. 이미 끝낸 일은 체크하세요."
+                : scope === "done"
+                  ? "체크를 해제하면 실행 기록 유무에 따라 진행 중이나 미시작으로 돌아가요."
+                  : "이어서 시간을 기록하거나, 끝낸 일은 왼쪽에 체크하세요."}
+            </p>
+          </>
+        ) : (
+          <p className="hint">
+            이 목표를 위해 할 일을 추가하세요. 할 일을 선택하면 실행 시간을
+            기록할 수 있어요.
+          </p>
+        )}
+        {doTab && scope === "new" && recent && (
+          <div className="note between" role="status">
+            <span>‘{recent.title}’ 기록을 저장했어요.</span>
+            <div className="tools">
+              <button onClick={() => switchView("active", recent.id)}>
+                기록 확인
+              </button>
+              <button
+                className="outline"
+                onClick={() =>
+                  save({ op: "complete", task_id: recent.id, done: true }, () =>
+                    mark(""),
+                  )
+                }
+              >
+                <Check />
+                완료 처리
+              </button>
+            </div>
+          </div>
+        )}
         <div className="tools line">
           <div className="search">
             <Search />
@@ -513,17 +826,19 @@ function Tasks({
         </div>
         {filters && (
           <div className="tools filters">
-            <select
-              aria-label="상태"
-              value={status}
-              onChange={(e) => state(e.target.value)}
-            >
-              <option value="">전체 상태</option>
-              <option value="open">진행 중</option>
-              <option value="done">완료</option>
-              <option value="late">지연</option>
-              <option value="blocked">막힘</option>
-            </select>
+            {!doTab && (
+              <select
+                aria-label="상태"
+                value={status}
+                onChange={(e) => state(e.target.value)}
+              >
+                <option value="">전체 상태</option>
+                <option value="open">진행 중</option>
+                <option value="done">완료</option>
+                <option value="late">지연</option>
+                <option value="blocked">막힘</option>
+              </select>
+            )}
             <select
               aria-label="우선순위"
               value={priority}
@@ -567,9 +882,13 @@ function Tasks({
         )}
         {!list.length && (
           <p>
-            {rows.length
-              ? "조건에 맞는 할 일이 없습니다."
-              : "첫 할 일을 추가해 보세요."}
+            {doTab && rows.length && scope !== "done" && !pending.length
+              ? "모두 완료했어요. See에서 회고를 남겨 보세요."
+              : doTab && rows.length && scope === "new" && !fresh.length
+                ? "모두 시작했어요. 진행 중에서 이어서 기록하세요."
+                : rows.length
+                  ? "조건에 맞는 할 일이 없습니다."
+                  : "첫 할 일을 추가해 보세요."}
           </p>
         )}
         {list.map((t) => (
@@ -597,17 +916,23 @@ function Tasks({
             >
               <span className={t.done ? "strike" : ""}>{t.title}</span>
               <span className="badges">
-                {t.tags.map((v) => (
-                  <small className="tag" key={v}>
-                    {v}
+                {doTab && (
+                  <small className="tag">
+                    {t.done ? "완료" : t.logs.length ? "진행 중" : "미시작"}
                   </small>
-                ))}
+                )}
+                {!doTab &&
+                  t.tags.map((v) => (
+                    <small className="tag" key={v}>
+                      {v}
+                    </small>
+                  ))}
               </span>
               <small className={t.late ? "warn" : ""}>
                 {t.late ? "지연 · " : ""}
                 {dateText(t.due_date).slice(5)}
               </small>
-              <small>{t.estimated_minutes}분</small>
+              <small>{durationText(t.estimated_minutes)}</small>
               <small>{priorities[t.priority]}</small>
             </button>
             <button aria-label={t.title + " 편집"} onClick={() => edit(t)}>
@@ -617,35 +942,126 @@ function Tasks({
         ))}
         {doTab && (
           <>
-            <h2 className="space">실행 타임라인</h2>
-            {list
-              .flatMap((t) => t.logs.map((l) => ({ t, l })))
-              .sort(
-                (a, b) =>
-                  Date.parse(b.l.started_at) - Date.parse(a.l.started_at),
-              )
-              .map(({ t, l }) => (
-                <button
-                  key={l.id}
-                  className="timeline"
-                  onClick={() => select(t.id)}
-                >
-                  {stamp(l.started_at)} · {t.title} · {l.actual_minutes}분{" "}
-                  <ChevronRight />
-                </button>
-              ))}
+            <details className="space">
+              <summary>
+                지난 실행 기록 · {rows.reduce((n, t) => n + t.logs.length, 0)}건
+              </summary>
+              {rows
+                .flatMap((t) => t.logs.map((l) => ({ t, l })))
+                .sort(
+                  (a, b) =>
+                    Date.parse(b.l.started_at) - Date.parse(a.l.started_at),
+                )
+                .map(({ t, l }) => (
+                  <button
+                    key={l.id}
+                    className="timeline"
+                    onClick={() => {
+                      switchView(t.done ? "done" : "active", t.id);
+                      requestAnimationFrame(() =>
+                        document
+                          .querySelector(".sheet")
+                          ?.scrollIntoView({ behavior: "smooth" }),
+                      );
+                    }}
+                  >
+                    {stamp(l.started_at)} · {t.title} ·{" "}
+                    {durationText(l.actual_minutes)} <ChevronRight />
+                  </button>
+                ))}
+            </details>
           </>
         )}
       </section>
-      {row ? (
-        <Logs key={row.id} row={row} save={save} />
+      {!doTab ? (
+        <section className="sheet overview">
+          <h2>
+            <NotebookPen />
+            계획 한눈에 보기
+          </h2>
+          <div className="between">
+            <span>계획 전체 예상</span>
+            <b>{durationText(plan.estimated_minutes)}</b>
+          </div>
+          <div className="between">
+            <span>할 일 예상 합계</span>
+            <b>
+              {durationText(
+                rows.reduce((sum, t) => sum + t.estimated_minutes, 0),
+              )}
+            </b>
+          </div>
+          <div className="between">
+            <span>실제 기록 합계</span>
+            <b>{durationText(rows.reduce((sum, t) => sum + t.actual, 0))}</b>
+          </div>
+          {row ? (
+            <div className="current">
+              <small>
+                {row.done ? "완료" : row.logs.length ? "진행 중" : "미시작"} ·
+                선택한 할 일
+              </small>
+              <h3>{row.title}</h3>
+              <p>
+                예상 {durationText(row.estimated_minutes)} · 실제{" "}
+                {durationText(row.actual)}
+              </p>
+              <button
+                className="primary"
+                onClick={() => {
+                  if (row.done) {
+                    switchView("done", row.id);
+                    go(1);
+                  } else jump(row.id);
+                }}
+              >
+                {row.done
+                  ? "완료 기록 보기"
+                  : row.logs.length
+                    ? "이어서 기록하기"
+                    : "실행 기록하기"}
+                <ArrowRight />
+              </button>
+            </div>
+          ) : (
+            <p>할 일을 추가하면 이곳에서 실행 기록을 시작할 수 있어요.</p>
+          )}
+          {rows.length > 0 && !pending.length && (
+            <button onClick={() => go(2)}>
+              회고 작성하기 <ArrowRight />
+            </button>
+          )}
+        </section>
+      ) : row ? (
+        <Logs
+          key={row.id}
+          row={row}
+          save={(values, after) =>
+            save(values, (id) => {
+              if (scope === "new" && values.op === "log") mark(row.id);
+              after?.(id);
+            })
+          }
+        />
       ) : (
         <section className="sheet">
           <h2>
             <Clock3 />
             실행 기록
           </h2>
-          <p>할 일을 선택하면 이곳에서 실제 작업 시간을 기록할 수 있어요.</p>
+          {rows.length > 0 && pending.length === 0 ? (
+            <button className="primary" onClick={() => go(2)}>
+              회고 작성하기
+              <ArrowRight />
+            </button>
+          ) : scope === "new" && !fresh.length && pending.length ? (
+            <button className="primary" onClick={() => switchView("active")}>
+              진행 중인 일 보기
+              <ArrowRight />
+            </button>
+          ) : (
+            <p>할 일을 선택하면 이곳에서 실제 작업 시간을 기록할 수 있어요.</p>
+          )}
         </section>
       )}
     </div>
@@ -783,7 +1199,9 @@ function See({
                 <strong>
                   {key === "diff"
                     ? signed(metrics.diff)
-                    : metrics[key] + (i < 4 ? "개" : "분")}{" "}
+                    : i < 4
+                      ? metrics[key] + "개"
+                      : durationText(metrics[key])}{" "}
                   <ChevronRight />
                 </strong>
               </button>
@@ -821,7 +1239,7 @@ function See({
                         )}
                     </span>
                     <span>
-                      {t.estimated_minutes}분
+                      {durationText(t.estimated_minutes)}
                       <span
                         className="bar estimated"
                         style={{
@@ -830,7 +1248,7 @@ function See({
                       />
                     </span>
                     <span>
-                      {t.actual}분
+                      {durationText(t.actual)}
                       <span
                         className="bar"
                         style={{ width: (t.actual / peak) * 100 + "%" }}
@@ -950,6 +1368,27 @@ function See({
   );
 }
 const tabs = ["Plan  계획", "Do  실행", "See  회고"];
+function Guide() {
+  return (
+    <ol className="intro">
+      <li>
+        <b>01　계획 세우기</b>
+        <span>이번 주 자격증 공부</span>
+        <small>기출 문제 풀기와 오답 정리를 할 일로 추가해요.</small>
+      </li>
+      <li>
+        <b>02　실행 기록하기</b>
+        <span>기출 문제 풀기 · 1시간 20분</span>
+        <small>예상한 1시간보다 20분 더 걸린 이유를 적어요.</small>
+      </li>
+      <li>
+        <b>03　회고하기</b>
+        <span>다음엔 20분 더 잡기</span>
+        <small>예상보다 오래 걸린 이유를 다음 계획에 반영해요.</small>
+      </li>
+    </ol>
+  );
+}
 function App() {
   const [data, setData] = useState<Data>(),
     [tab, setTab] = useState(0),
@@ -1100,6 +1539,7 @@ function App() {
               <button
                 key={t}
                 aria-pressed={i === tab}
+                disabled={!plan}
                 onClick={() => setTab(i)}
               >
                 {t}
@@ -1152,12 +1592,12 @@ function App() {
         ) : !plan ? (
           <section className="empty">
             <img src="/plan.webp" alt="" />
-            <h1>
-              오늘의 기록이
-              <br />
-              내일의 계획이 되도록.
-            </h1>
-            <p>아직 기록이 없습니다. 첫 계획을 적어 보세요.</p>
+            <h1>먼저, 이루고 싶은 목표를 정해요.</h1>
+            <p>
+              계획 하나에 여러 할 일을 담을 수 있어요. 하루, 일주일 등 원하는
+              기간을 정해 보세요.
+            </p>
+            <Guide />
             <button className="primary" onClick={() => show("새 계획")}>
               <NotebookPen />첫 계획 만들기
             </button>
@@ -1167,11 +1607,7 @@ function App() {
             <div className="hero">
               <div>
                 <label className="switch">
-                  {tab === 2
-                    ? "회고할 계획"
-                    : dateText(plan.start_date) +
-                      " – " +
-                      dateText(plan.end_date)}{" "}
+                  계획 선택 · {plans.length}개
                   <ChevronDown />
                   <select
                     aria-label="계획 선택"
@@ -1189,20 +1625,20 @@ function App() {
                     ))}
                   </select>
                 </label>
-                <h1>{tab === 2 ? "계획 회고" : plan.title}</h1>
+                <h1>{plan.title}</h1>
                 <div className="meta">
-                  {tab === 2 ? (
-                    <b>{plan.title}</b>
-                  ) : (
+                  <CalendarDays /> {dateText(plan.start_date)}
+                  {plan.start_date !== plan.end_date
+                    ? " – " + dateText(plan.end_date)
+                    : ""}
+                  {tab !== 2 && (
                     <>
                       <Flag />
                       {priorities[plan.priority]}
                       <Clock3 />
-                      예상 {plan.estimated_minutes}분
+                      예상 {durationText(plan.estimated_minutes)}
                     </>
                   )}
-                  <CalendarDays />
-                  {data.today} 기준
                 </div>
                 <p>
                   <b>성공 기준　</b>
@@ -1223,6 +1659,10 @@ function App() {
               </div>
               <img alt="" src={tab === 2 ? "/review.webp" : "/plan.webp"} />
               <div className="tools">
+                <button onClick={() => show("사용 방법")}>
+                  <Info />
+                  사용 방법
+                </button>
                 <button onClick={() => show("수정 이력")}>
                   <History />
                   수정 이력
@@ -1233,6 +1673,14 @@ function App() {
                 </button>
               </div>
             </div>
+            {tab === 2 && (
+              <div className="between">
+                <h2>계획 회고</h2>
+                <small>
+                  숫자를 눌러 근거를 확인하세요. · {data.today} 기준
+                </small>
+              </div>
+            )}
             {tab === 2 ? (
               <See
                 initial={opened}
@@ -1251,6 +1699,7 @@ function App() {
               <Tasks
                 key={plan.id}
                 doTab={tab === 1}
+                go={setTab}
                 plan={plan}
                 rows={summary(data, plan.id).rows}
                 save={save}
@@ -1269,43 +1718,20 @@ function App() {
       </main>
       {modal && (
         <Dialog title={modal} close={close}>
-          {modal === "수정 이력" ? (
-            versions.map((v, i) => (
-              <article key={v.version}>
-                <h3>
-                  {i === 0 ? "최초 " : ""}v{v.version}{" "}
-                  {i === versions.length - 1 ? "· 현재" : ""}
-                </h3>
-                <small>
-                  {stamp(v.created_at)} {v.change_reason}
-                </small>
-                {(
-                  [
-                    "title",
-                    "start_date",
-                    "end_date",
-                    "priority",
-                    "success_criteria",
-                    "estimated_minutes",
-                  ] as const
-                ).map((k, j) => (
-                  <p className={v[k] !== versions[0][k] ? "warn" : ""} key={k}>
-                    {
-                      [
-                        "제목",
-                        "시작",
-                        "종료",
-                        "우선순위",
-                        "성공 기준",
-                        "예상 시간",
-                      ][j]
-                    }
-                    　{k === "priority" ? priorities[v.priority] : v[k]}
-                    {j === 5 ? "분" : ""}
-                  </p>
-                ))}
-              </article>
-            ))
+          {modal === "사용 방법" ? (
+            <>
+              <p>
+                계획은 여러 할 일을 담는 목표예요. 날짜가 같아도 여러 계획을
+                만들 수 있어요.
+              </p>
+              <Guide />
+              <p>
+                Do에서는 미시작인 일부터 보여요. 시간을 저장하면 진행 중으로,
+                완료를 체크하면 완료로 옮겨져요.
+              </p>
+            </>
+          ) : modal === "수정 이력" ? (
+            <Comparison versions={versions} />
           ) : (
             <Editor
               source={source}
