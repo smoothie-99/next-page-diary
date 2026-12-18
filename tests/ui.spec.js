@@ -1,6 +1,10 @@
 import { test, expect } from "@playwright/test";
 test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: p, request }) => {
   const errors = [];
+  const leaked = /DATABASE_URL|sb_secret_|postgres(ql)?:\/\//i;
+  p.on("console", (e) => {
+    if (leaked.test(e.text())) errors.push("unexpected console data");
+  });
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("console", (e) => {
     if (e.type() === "error") errors.push(e.text());
@@ -84,6 +88,7 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
     }
   }
   const original = await read();
+  expect(JSON.stringify(original)).not.toMatch(leaked);
   await p.reload();
   await expect(p.locator(".task")).toHaveCount(5);
   expect(await read()).toEqual(original);
@@ -95,7 +100,15 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
   await p.screenshot({ path: "test-results/plan.png", fullPage: true });
   await click("See 회고");
   await expect(p.locator(".stats")).toContainText("+20분");
-  for (const [i, count] of [5, 4, 0, 2, 5, 5, 5].entries()) {
+  for (const [i, count] of [
+    5,
+    4,
+    Number(original.today > "2026-12-20"),
+    2,
+    5,
+    5,
+    5,
+  ].entries()) {
     await p.locator(".stats button").nth(i).click();
     await expect(p.locator("button.ledger")).toHaveCount(count);
   }
