@@ -6,9 +6,10 @@ import {
   CalendarDays,
   ArrowRight,
   Clock3,
-  ChevronDown,
+  X,
   Layers3,
 } from "lucide-react";
+import { useState, useRef } from "react";
 import type { Plan, Row, Data, Save } from "./main";
 import { summary } from "./metrics";
 import Landscape from "./Landscape";
@@ -72,42 +73,130 @@ export default function Home({
   const today = data.today === day;
   const done = agenda.filter((x) => x.task.done).length;
   const week = weekdays[new Date(day).getUTCDay()];
-  const currentCount = groups.filter(
-    ({ metrics }) => metrics.count > metrics.done,
-  ).length;
-  const total = groups.reduce(
-    (sum, g) => sum + g.metrics.count - g.metrics.done,
+  const active = groups.filter(({ metrics: m }) => m.count > m.done);
+  const dueToday = due.get(data.today) ?? [];
+  const pending = dueToday.filter(({ task }) => !task.done);
+  const completed = dueToday.filter(({ task }) => task.done);
+  const minutes = pending.reduce(
+    (n, { task }) => n + task.estimated_minutes,
     0,
   );
+  const [detail, setDetail] = useState(0);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const details = [
+    { name: "진행 중인 계획", value: active.length + "개", items: [] },
+    { name: "오늘의 할 일", value: dueToday.length + "개", items: dueToday },
+    { name: "오늘 완료", value: completed.length + "개", items: completed },
+    { name: "남은 예상 시간", value: format(minutes), items: pending },
+  ];
+  const label = new Date(data.today).toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
   return (
     <>
-      <section className="mast">
-        <Landscape />
-        <div className="mastText">
-          <span className="eyebrow">NEXT PAGE　 /　 MONTHLY</span>
-          <h1>{plans.length ? "나의 다이어리" : "첫 계획을 펼쳐 볼까요?"}</h1>
-          {plans.length ? (
-            <>
+      {plans.length ? (
+        <>
+          <section className="daily" aria-label="오늘 요약">
+            <div className="dateHeading">
+              <span className="eyebrow">Next Page　 /　 {label}</span>
+              <h1>
+                {dateLabel(data.today)},{" "}
+                {weekdays[new Date(data.today).getUTCDay()]}요일
+              </h1>
               <p>
-                진행 중인 계획 <b>{currentCount}개</b>
-                <span>·</span>남은 할 일 <b>{total}개</b>
+                {!dueToday.length ? (
+                  "오늘 마감인 할 일이 없어요."
+                ) : !pending.length ? (
+                  "오늘 할 일을 모두 마쳤어요."
+                ) : (
+                  <>
+                    오늘은 <b>{pending.length}개</b>의 할 일이 남아 있어요.
+                  </>
+                )}
               </p>
-              <button
-                className="jumpPlans"
-                onClick={() =>
-                  document.querySelector<HTMLElement>(".collection")?.focus()
-                }
-              >
-                전체 계획 보기 <ChevronDown />
+            </div>
+            <div className="dailyStats">
+              {details.map(({ name, value }, i) => (
+                <button
+                  key={name}
+                  onClick={() => {
+                    setDetail(i);
+                    dialog.current?.showModal();
+                  }}
+                >
+                  <span>
+                    {name} <ChevronRight />
+                  </span>
+                  <strong>{value}</strong>
+                </button>
+              ))}
+            </div>
+          </section>
+          <dialog
+            ref={dialog}
+            aria-label={details[detail].name}
+            className="dayDetail"
+          >
+            <div className="between">
+              <h2>{details[detail].name}</h2>
+              <button aria-label="닫기" onClick={() => dialog.current?.close()}>
+                <X />
               </button>
-            </>
-          ) : (
+            </div>
+            <p className="hint">
+              {
+                [
+                  "미완료 할 일이 있는 계획이에요.",
+                  "오늘 마감인 모든 할 일이에요.",
+                  "오늘 마감인 일 중 현재 완료한 항목이에요.",
+                  "오늘 마감인 미완료 항목의 예상 시간 합계예요. 이미 기록한 시간은 빼지 않아요.",
+                ][detail]
+              }
+            </p>
+            {detail === 0
+              ? active.map(({ plan, metrics: m }) => (
+                  <button
+                    className="revision between"
+                    key={plan.id}
+                    onClick={() => visit(plan.id, 0)}
+                  >
+                    {plan.title}
+                    <b>{m.count - m.done}개 남음</b>
+                  </button>
+                ))
+              : details[detail].items.map(({ task, plan }) => (
+                  <button
+                    className="revision between"
+                    key={task.id}
+                    onClick={() => visit(plan.id, 1, task.id)}
+                  >
+                    <span>
+                      <small>{plan.title}</small>
+                      {task.title}
+                    </span>
+                    <b>{format(task.estimated_minutes)}</b>
+                  </button>
+                ))}
+            {!(detail === 0 ? active : details[detail].items).length && (
+              <p>해당하는 기록이 없습니다.</p>
+            )}
+          </dialog>
+        </>
+      ) : (
+        <section className="welcome">
+          <div>
+            <span className="eyebrow">Next Page　 /　 Plan · Do · See</span>
+            <h1>첫 계획을 펼쳐 볼까요?</h1>
+            <p>목표를 정하고 할 일을 추가하면 달력에 마감일이 표시돼요.</p>
             <button className="primary" onClick={add}>
               <Plus />첫 계획 만들기
             </button>
-          )}
-        </div>
-      </section>
+          </div>
+          <Landscape />
+        </section>
+      )}
       <div className="monthly">
         <section className="calendar paper">
           <div className="between">
@@ -278,7 +367,11 @@ export default function Home({
                 ? Math.round((100 * m.done) / m.count)
                 : 0;
               return (
-                <div className="planCard paper" key={plan.id}>
+                <div
+                  className="planCard paper"
+                  key={plan.id}
+                  style={{ borderColor: color }}
+                >
                   <button
                     className="cardTitle"
                     onClick={() => visit(plan.id, 0)}

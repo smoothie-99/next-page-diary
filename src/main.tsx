@@ -30,7 +30,7 @@ import {
 import "@fontsource/noto-serif-kr/700.css";
 import "@fontsource/noto-sans-kr/400.css";
 import Home from "./Home";
-import Landscape from "./Landscape";
+
 import { validDate } from "./calendar";
 import "./style.css";
 import "./home.css";
@@ -1455,6 +1455,7 @@ function App() {
           .sort((a, b) => b.version - a.version)[0],
       })) || [];
   const plan = plans.find((p) => p.id === chosen);
+  const current = plan && data ? summary(data, plan.id) : undefined;
   const day =
     date && validDate(date) ? date : (data?.today ?? kst().slice(0, 10));
   function pick(v: string) {
@@ -1714,8 +1715,7 @@ function App() {
                 </button>
               </div>
             </div>
-            <div className="hero mast">
-              <Landscape />
+            <section className="planHeading">
               <div>
                 <label className="switch">
                   계획 선택 · {plans.length}개
@@ -1742,7 +1742,7 @@ function App() {
                   {plan.start_date !== plan.end_date
                     ? " – " + dateText(plan.end_date)
                     : ""}
-                  {tab !== 2 && (
+                  {tab === 0 && (
                     <>
                       <Flag />
                       {priorities[plan.priority]}
@@ -1751,11 +1751,13 @@ function App() {
                     </>
                   )}
                 </div>
-                <p>
-                  <b>성공 기준　</b>
-                  {plan.success_criteria}
-                </p>
-                {origin && (
+                {tab === 0 && (
+                  <p>
+                    <b>성공 기준　</b>
+                    {plan.success_criteria}
+                  </p>
+                )}
+                {origin && tab === 0 && (
                   <button
                     className="note"
                     onClick={() => {
@@ -1768,7 +1770,40 @@ function App() {
                   </button>
                 )}
               </div>
-            </div>
+              {current && tab === 0 && (
+                <div className="planProgress">
+                  <div className="between">
+                    <span>전체 진행률</span>
+                    <strong>
+                      {current.metrics.count
+                        ? Math.round(
+                            (current.metrics.done / current.metrics.count) *
+                              100,
+                          )
+                        : 0}
+                      %
+                    </strong>
+                  </div>
+                  <progress
+                    value={current.metrics.done}
+                    max={current.metrics.count || 1}
+                    aria-label="계획 진행률"
+                  />
+                  <small>
+                    {current.metrics.done} / {current.metrics.count} 완료
+                  </small>
+                </div>
+              )}
+              {current && tab === 1 && (
+                <div className="runningTime">
+                  <span>
+                    <Clock3 />
+                    누적 실행 시간
+                  </span>
+                  <strong>{durationText(current.metrics.actual)}</strong>
+                </div>
+              )}
+            </section>
             {tab === 2 && (
               <div className="between">
                 <h2>계획 회고</h2>
@@ -1798,7 +1833,7 @@ function App() {
                 doTab={tab === 1}
                 go={setTab}
                 plan={plan}
-                rows={summary(data, plan.id).rows}
+                rows={current?.rows ?? []}
                 save={save}
                 edit={(t) => {
                   edit(t);

@@ -1,4 +1,4 @@
-// Decorative landscape shared by the calendar and each plan's masthead.
+// Decorative landscape for the first-plan welcome screen.
 export default function Landscape() {
   return (
     <svg

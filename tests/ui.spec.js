@@ -75,9 +75,26 @@ test("여러 계획의 달력 · 마감일 선택, 완료, 실행 및 회고 분
         await post({ op: "complete", plan_id, task_id, done: true });
     }
   }
+  // Freeze only the calendar date so these assertions hold on any test day.
+  await p.route("**/api/diary", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), today: day },
+    });
+  });
   await p.goto("/?day=" + day);
   await expect(p.locator(".planCard")).toHaveCount(3);
   await expect(p.locator(".agendaItem")).toHaveCount(4);
+  await expect(p.locator(".landscape")).toHaveCount(0);
+  await expect(p.locator(".dateHeading h1")).toHaveText("12월 18일, 금요일");
+  const overview = p.locator(".dailyStats strong");
+  await expect(overview).toHaveText(["3개", "4개", "1개", "2시간 15분"]);
+  for (const [key, count] of [3, 4, 1, 3].entries()) {
+    await p.locator(".dailyStats button").nth(key).click();
+    await expect(p.locator(".dayDetail .revision")).toHaveCount(count);
+    await click("닫기");
+  }
   await p.evaluate(() => document.fonts.ready);
   await p.screenshot({ path: "test-results/home.png", fullPage: true });
   await p.setViewportSize({ width: 390, height: 844 });
@@ -88,6 +105,7 @@ test("여러 계획의 달력 · 마감일 선택, 완료, 실행 및 회고 분
   await p.setViewportSize({ width: 1280, height: 800 });
   await click("다음 달");
   await expect(p.locator(".calendar h2")).toHaveText("2027년 1월");
+  await expect(overview).toHaveText(["3개", "4개", "1개", "2시간 15분"]);
   await click("이전 달");
   await click("2026-12-10 마감 2건");
   await expect(p.locator(".agendaItem")).toHaveCount(2);
@@ -112,6 +130,7 @@ test("여러 계획의 달력 · 마감일 선택, 완료, 실행 및 회고 분
   await expect(
     p.getByRole("checkbox", { name: "저녁 산책 완료" }),
   ).toBeChecked();
+  await expect(overview).toHaveText(["3개", "4개", "2개", "1시간 45분"]);
   await click("운동 습관 만들기 See 회고");
   await expect(p.locator(".stats button").nth(1)).toContainText("3개");
   await click("Home 홈");
@@ -149,6 +168,7 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
   const read = async () => await (await request.get("/api/diary")).json();
   await p.goto("/");
   await expect(p.locator(".intro li")).toHaveCount(3);
+  await expect(p.locator(".welcome .landscape")).toHaveCount(1);
   await p.evaluate(() => document.fonts.ready);
   await p.screenshot({ path: "test-results/welcome.png", fullPage: true });
   await click("첫 계획 만들기");
@@ -268,6 +288,7 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
   await expect(p.locator("h4")).toContainText("1건");
   await expect(p.locator(".task")).toHaveCount(1);
   await p.locator(".toast").waitFor({ state: "hidden" });
+  await expect(p.locator(".runningTime strong")).toHaveText("5시간 20분");
   await p.screenshot({ path: "test-results/do.png", fullPage: true });
   await click("완료 4");
   await expect(p.locator(".task")).toHaveCount(4);
@@ -293,6 +314,8 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
   await click("Plan 계획");
   await p.locator(".pick").nth(4).click();
   await p.evaluate(() => document.fonts.ready);
+  await expect(p.locator(".landscape")).toHaveCount(0);
+  await expect(p.locator(".planProgress strong")).toHaveText("80%");
   await p.screenshot({ path: "test-results/plan.png", fullPage: true });
   await click("See 회고");
   await expect(p.locator(".stats")).toContainText("+20분");
