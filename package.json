@@ -1,0 +1,35 @@
+{
+  "name": "next-page-diary",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "test": "node --test tests/*.test.mjs",
+    "db:setup": "node --env-file-if-exists=.env.local db/migrate.js",
+    "e2e": "playwright test",
+    "check:secrets": "node tests/check-secrets.mjs",
+    "start": "npm run build && vite preview --host 127.0.0.1",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans-kr": "^5.3.2",
+    "@fontsource/noto-serif-kr": "^5.3.2",
+    "lucide-react": "^1.94.0",
+    "postgres": "^4.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.66.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

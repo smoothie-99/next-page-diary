@@ -1,0 +1,363 @@
+{
+  "version": 2,
+  "schema": "nextpage",
+  "tables": {
+    "execution_logs": {
+      "columns": {
+        "id": {
+          "type": "uuid",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        "task_id": {
+          "type": "uuid",
+          "nullable": false,
+          "default": null
+        },
+        "started_at": {
+          "type": "timestamptz",
+          "nullable": false,
+          "default": null
+        },
+        "ended_at": {
+          "type": "timestamptz",
+          "nullable": false,
+          "default": null
+        },
+        "actual_minutes": {
+          "type": "int4",
+          "nullable": false,
+          "default": null
+        },
+        "blocker_reason": {
+          "type": "text",
+          "nullable": true,
+          "default": null
+        },
+        "category": {
+          "type": "text",
+          "nullable": true,
+          "default": null
+        },
+        "revision": {
+          "type": "int4",
+          "nullable": false,
+          "default": "1"
+        },
+        "created_at": {
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "type": "timestamptz",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "constraints": [
+        "CHECK (((actual_minutes > 0) AND (((actual_minutes * 60))::numeric = EXTRACT(epoch FROM (ended_at - started_at)))))",
+        "FOREIGN KEY (task_id) REFERENCES nextpage.tasks(id)",
+        "PRIMARY KEY (id)"
+      ]
+    },
+    "plan_versions": {
+      "columns": {
+        "plan_id": {
+          "type": "uuid",
+          "nullable": false,
+          "default": null
+        },
+        "version": {
+          "type": "int4",
+          "nullable": false,
+          "default": null
+        },
+        "title": {
+          "type": "text",
+          "nullable": false,
+          "default": null
+        },
+        "start_date": {
+          "type": "date",
+          "nullable": false,
+          "default": null
+        },
+        "end_date": {
+          "type": "date",
+          "nullable": false,
+          "default": null
+        },
+        "priority": {
+          "type": "int2",
+          "nullable": false,
+          "default": null
+        },
+        "success_criteria": {
+          "type": "text",
+          "nullable": false,
+          "default": null
+        },
+        "estimated_minutes": {
+          "type": "int4",
+          "nullable": false,
+          "default": null
+        },
+        "change_reason": {
+          "type": "text",
+          "nullable": true,
+          "default": null
+        },
+        "created_at": {
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      },
+      "constraints": [
+        "CHECK (((priority >= 1) AND (priority <= 3)))",
+        "CHECK ((end_date >= start_date))",
+        "CHECK ((estimated_minutes > 0))",
+        "CHECK ((version > 0))",
+        "FOREIGN KEY (plan_id) REFERENCES nextpage.plans(id)",
+        "PRIMARY KEY (plan_id, version)"
+      ]
+    },
+    "plans": {
+      "columns": {
+        "id": {
+          "type": "uuid",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        "source_review_id": {
+          "type": "uuid",
+          "nullable": true,
+          "default": null
+        },
+        "applied_improvement": {
+          "type": "text",
+          "nullable": true,
+          "default": null
+        },
+        "created_at": {
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "type": "timestamptz",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "constraints": [
+        "FOREIGN KEY (source_review_id) REFERENCES nextpage.reviews(id)",
+        "PRIMARY KEY (id)",
+        "UNIQUE (source_review_id)"
+      ]
+    },
+    "reviews": {
+      "columns": {
+        "id": {
+          "type": "uuid",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        "plan_id": {
+          "type": "uuid",
+          "nullable": false,
+          "default": null
+        },
+        "period_from": {
+          "type": "date",
+          "nullable": true,
+          "default": null
+        },
+        "period_to": {
+          "type": "date",
+          "nullable": true,
+          "default": null
+        },
+        "as_of_kst": {
+          "type": "date",
+          "nullable": false,
+          "default": null
+        },
+        "metrics": {
+          "type": "jsonb",
+          "nullable": false,
+          "default": null
+        },
+        "evidence": {
+          "type": "jsonb",
+          "nullable": false,
+          "default": null
+        },
+        "reflection": {
+          "type": "text",
+          "nullable": false,
+          "default": null
+        },
+        "improvement": {
+          "type": "text",
+          "nullable": false,
+          "default": null
+        },
+        "created_at": {
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "type": "timestamptz",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "constraints": [
+        "FOREIGN KEY (plan_id) REFERENCES nextpage.plans(id)",
+        "PRIMARY KEY (id)"
+      ]
+    },
+    "task_completions": {
+      "columns": {
+        "id": {
+          "type": "uuid",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        "task_id": {
+          "type": "uuid",
+          "nullable": false,
+          "default": null
+        },
+        "completed_at": {
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        "revoked_at": {
+          "type": "timestamptz",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "constraints": [
+        "FOREIGN KEY (task_id) REFERENCES nextpage.tasks(id)",
+        "PRIMARY KEY (id)"
+      ]
+    },
+    "tasks": {
+      "columns": {
+        "id": {
+          "type": "uuid",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        "plan_id": {
+          "type": "uuid",
+          "nullable": false,
+          "default": null
+        },
+        "title": {
+          "type": "text",
+          "nullable": false,
+          "default": null
+        },
+        "due_date": {
+          "type": "date",
+          "nullable": false,
+          "default": null
+        },
+        "priority": {
+          "type": "int2",
+          "nullable": false,
+          "default": null
+        },
+        "tags": {
+          "type": "text[]",
+          "nullable": false,
+          "default": null
+        },
+        "estimated_minutes": {
+          "type": "int4",
+          "nullable": false,
+          "default": null
+        },
+        "revision": {
+          "type": "int4",
+          "nullable": false,
+          "default": "1"
+        },
+        "created_at": {
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "type": "timestamptz",
+          "nullable": true,
+          "default": null
+        }
+      },
+      "constraints": [
+        "CHECK (((priority >= 1) AND (priority <= 3)))",
+        "CHECK ((estimated_minutes > 0))",
+        "FOREIGN KEY (plan_id) REFERENCES nextpage.plans(id)",
+        "PRIMARY KEY (id)"
+      ]
+    },
+    "write_requests": {
+      "columns": {
+        "request_key": {
+          "type": "uuid",
+          "nullable": false,
+          "default": null
+        },
+        "payload_hash": {
+          "type": "text",
+          "nullable": false,
+          "default": null
+        },
+        "result_id": {
+          "type": "uuid",
+          "nullable": false,
+          "default": null
+        },
+        "created_at": {
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      },
+      "constraints": [
+        "PRIMARY KEY (request_key)"
+      ]
+    }
+  },
+  "partialIndexes": [
+    "CREATE UNIQUE INDEX one_completion ON nextpage.task_completions USING btree (task_id) WHERE (revoked_at IS NULL)"
+  ],
+  "dateRules": {
+    "timeZone": "Asia/Seoul",
+    "date": "YYYY-MM-DD",
+    "timestamps": "timestamptz, input YYYY-MM-DDTHH:mm KST, output ISO with offset",
+    "period": "All active tasks of the selected plan by default. Optional due_date range inclusive on both ends. Include all active logs for those tasks.",
+    "unit": "minutes",
+    "actual_minutes": "(ended_at-started_at) in whole minutes > 0",
+    "today": "server time in Asia/Seoul"
+  },
+  "rules": {
+    "deleted": "Ignore deleted_at IS NOT NULL and descendants of deleted parents in live summaries. Export retains history.",
+    "plan": "Highest version is current, 1 is original.",
+    "done": "one active completion per task where revoked_at is null",
+    "late": "not done and due_date < today",
+    "blocked": "distinct tasks with at least one nonblank blocker_reason",
+    "estimate": "sum tasks.estimated_minutes",
+    "actual": "sum execution_logs.actual_minutes",
+    "diff": "actual - estimate",
+    "empty": 0,
+    "review": "Frozen metrics and evidence at save time, subsequent plan references source_review_id."
+  }
+}
