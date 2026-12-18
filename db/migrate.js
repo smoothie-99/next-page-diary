@@ -6,6 +6,17 @@ const deploy = process.argv.includes("--deploy");
 const checkOnly = process.argv.includes("--check");
 let db;
 let stage = "connect";
+const revision = process.env.VERCEL_GIT_COMMIT_SHA ?? "";
+const target = ["production", "preview", "development"].includes(
+  process.env.VERCEL_ENV,
+)
+  ? process.env.VERCEL_ENV
+  : "unknown";
+console.log(
+  "NextPage build",
+  target,
+  /^[a-f0-9]{40}$/i.test(revision) ? revision.slice(0, 7) : "unversioned",
+);
 try {
   if (!process.env.DATABASE_URL) {
     console.error(
@@ -14,6 +25,13 @@ try {
     process.exit(1);
   }
   db = connection();
+  const { ssl } = db.options;
+  const trust = !ssl
+    ? "local"
+    : Array.isArray(ssl.ca)
+      ? "node+supabase"
+      : "node";
+  console.log("NextPage DB trust", trust);
   const [schema] =
     await db`SELECT to_regnamespace('nextpage') IS NOT NULL AS present`;
   // Automatic deploys may initialize a new schema, never change an existing one.

@@ -71,7 +71,7 @@ npm start
 3. 배포 로그의 `NextPage DB OK (Plan, Do, See, rollback)`를 확인합니다. 빌드 시 `nextpage` 스키마가 없을 때만 [초기 SQL](db/schema.sql)을 실행합니다. 기존 스키마는 자동으로 변경하지 않습니다. 실제 앱과 같은 경로로 테스트 계획·할 일·실행·완료·회고를 생성하고 조회한 뒤 롤백합니다. 변수가 없거나 DB 확인에 실패하면 배포가 중단됩니다.
 4. 배포 후 시크릿 창에서 `/api/diary`가 HTTP 200과 `"schemaVersion":2`를 반환하는지 확인합니다. 첫 화면에서 실제 기록을 입력해 새로고침 후에도 유지되는지 봅니다. 서버 함수가 DB에 연결하지 못하면 HTTP 503이 반환됩니다.
 
-Supabase의 공유 풀러와 직접 연결에는 서버가 [공식 루트 인증서](https://supabase.com/docs/guides/platform/ssl-enforcement)를 사용해 인증서 체인과 호스트 이름을 검증합니다. 공개 CA는 [서버 모듈](server/database-tls.js)에 포함되어 빌드와 API 양쪽에 적용됩니다. 별도 인증서 환경 변수는 필요하지 않습니다. `SELF_SIGNED_CERT_IN_CHAIN`이 발생하면 배포 커밋과 연결 호스트를 확인하고 Supabase Database Settings에서 제공하는 인증서와 저장소의 CA를 대조하세요. 비밀번호는 TLS 연결이 성공한 다음에 검증됩니다.
+Supabase의 공유 풀러와 직접 연결에는 서버가 [공식 루트 인증서](https://supabase.com/docs/guides/platform/ssl-enforcement)를 사용해 인증서 체인과 호스트 이름을 검증합니다. 빌드와 API 모두 Node 기본 신뢰 목록에 [Supabase 공개 CA](server/database-tls.js)를 추가합니다. 빌드 로그의 `NextPage build`에서 배포 환경과 커밋 앞 7자리를 확인할 수 있습니다. `NextPage DB trust node+supabase`는 두 인증서 목록이 적용됐다는 뜻입니다. 실제 연결 성공 여부는 `NextPage DB OK`로 확인합니다. 별도 인증서 환경 변수는 필요하지 않습니다. `SELF_SIGNED_CERT_IN_CHAIN`이 발생하면 배포 커밋과 연결 호스트를 확인하고 Supabase Database Settings에서 제공하는 인증서와 저장소의 CA를 대조하세요. 비밀번호는 TLS 연결이 성공한 다음에 검증됩니다.
 
 로컬에서 외부 DB만 확인하려면 Git에서 제외된 `.env.local`에 `DATABASE_URL`을 넣고 `npm run db:check`를 실행합니다. 스키마가 없는 새 DB를 수동으로 준비할 때만 `npm run db:setup`이 필요합니다. `npm run dev`와 `npm start`는 기본적으로 로컬 PGlite를 사용합니다.
 

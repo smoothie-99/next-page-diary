@@ -1,3 +1,5 @@
+import tls from "node:tls";
+
 // Public CA from Supabase Studio's production "Download certificate" link.
 // https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt
 // Keep the PEM in this server module so builds and serverless functions use the same CA.
@@ -25,7 +27,6 @@ Cea13BX2ZgJc7Au30vihLhub52De4P/4gonKsNHYdbWjg7OWKwNv/zitGDVDB9Y2
 CMTyZKG3XEu5Ghl1LEnI3QmEKsqaCLv12BnVjbkSeZsMnevJPs1Ye6TjjJwdik5P
 o/bKiIz+Fq8=
 -----END CERTIFICATE-----
-
 `.trim();
 
 export function databaseTls(hostname) {
@@ -33,7 +34,12 @@ export function databaseTls(hostname) {
   const supabase =
     /^[a-z0-9-]+\.pooler\.supabase\.com$/i.test(hostname) ||
     /^db\.[a-z0-9-]+\.supabase\.co$/i.test(hostname);
-  return supabase
-    ? { ca: supabaseRoot, rejectUnauthorized: true, servername: hostname }
-    : "verify-full";
+  if (!supabase) return "verify-full";
+  // An explicit ca replaces Node's trust store. Preserve public roots as well.
+  const roots = tls.getCACertificates?.("default") ?? tls.rootCertificates;
+  return {
+    ca: [...roots, supabaseRoot],
+    rejectUnauthorized: true,
+    servername: hostname,
+  };
 }
