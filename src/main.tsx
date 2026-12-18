@@ -26,6 +26,8 @@ import {
   X,
   Check,
   NotebookPen,
+  Play,
+  Pause,
 } from "lucide-react";
 import "@fontsource/noto-serif-kr/700.css";
 import "@fontsource/noto-sans-kr/400.css";
@@ -62,6 +64,7 @@ type Log = RecordBase & {
   actual_minutes: number;
   category: string;
   blocker_reason: string;
+  source?: "manual" | "timer";
 };
 export type Row = RecordBase & {
   title: string;
@@ -70,6 +73,7 @@ export type Row = RecordBase & {
   tags: string[];
   estimated_minutes: number;
   logs: Log[];
+  timer_started_at?: string | null;
   actual: number;
   done: boolean;
   blocked: boolean;
@@ -489,6 +493,89 @@ function Editor({
     </form>
   );
 }
+const inProgress = (row: Row) => !!row.timer_started_at || row.logs.length > 0;
+const taskStatus = (row: Row) =>
+  row.done
+    ? "완료"
+    : row.timer_started_at
+      ? "실행 중"
+      : row.logs.length
+        ? "일시정지"
+        : "미시작";
+const clockText = (seconds: number) =>
+  [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+function TimerPanel({ row, save }: { row: Row; save: Save }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    setNow(Date.now());
+    if (!row.timer_started_at || row.done) return;
+    const interval = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(interval);
+  }, [row.timer_started_at, row.done]);
+  const running = !row.done && !!row.timer_started_at;
+  const elapsed = running
+    ? Math.max(0, Math.floor((now - Date.parse(row.timer_started_at!)) / 1000))
+    : 0;
+  const recorded = row.logs.reduce(
+    (sum, l) =>
+      sum +
+      Math.max(
+        0,
+        Math.round((Date.parse(l.ended_at) - Date.parse(l.started_at)) / 1000),
+      ),
+    0,
+  );
+  return (
+    <div className={"timerPanel " + (running ? "isRunning" : "")}>
+      <div className="between">
+        <span className="timerState">
+          {running && <i className="timerDot" />} {taskStatus(row)}
+        </span>
+        <small>{running ? "이번 실행" : "누적 실행"}</small>
+      </div>
+      <strong className="timerClock" aria-label="실행 시간">
+        {clockText(running ? elapsed : recorded)}
+      </strong>
+      {running && (
+        <small>
+          누적 {clockText(recorded + elapsed)} · 시작{" "}
+          {stamp(row.timer_started_at!)}
+        </small>
+      )}
+      <div className="timerActions">
+        {!row.done && (
+          <button
+            className="primary"
+            onClick={() =>
+              save({
+                op: running ? "pauseTimer" : "startTimer",
+                task_id: row.id,
+              })
+            }
+          >
+            {running ? <Pause /> : <Play />}
+            {running ? "일시정지" : inProgress(row) ? "이어하기" : "시작하기"}
+          </button>
+        )}
+        <button
+          className="outline"
+          onClick={() =>
+            save({ op: "complete", task_id: row.id, done: !row.done })
+          }
+        >
+          {row.done ? "완료 취소" : "완료하기"}
+        </button>
+      </div>
+      <small>
+        {running
+          ? "일시정지 또는 완료하면 실행 기록이 저장돼요. 새로고침해도 계속 측정됩니다."
+          : "이전에 작업한 시간은 아래에서 직접 기록할 수 있어요."}
+      </small>
+    </div>
+  );
+}
 function Logs({ row, save }: { row: Row; save?: Save }) {
   const [edit, setEdit] = useState<Log>();
   const [start, setStart] = useState(kst(Date.now() - 1800000));
@@ -506,6 +593,7 @@ function Logs({ row, save }: { row: Row; save?: Save }) {
         <Clock3 /> 실행 기록 <i />
       </h2>
       <h3>{row.title}</h3>
+      {save && <TimerPanel row={row} save={save} />}
       {save && (
         <form
           key={edit?.id || "new"}
@@ -513,7 +601,7 @@ function Logs({ row, save }: { row: Row; save?: Save }) {
             const form = e.currentTarget;
             save(
               {
-                op: "log",
+                op: edit?.source === "timer" ? "logNote" : "log",
                 task_id: row.id,
                 id: edit?.id,
                 revision: edit?.revision,
@@ -526,12 +614,16 @@ function Logs({ row, save }: { row: Row; save?: Save }) {
             );
           }}
         >
+          <div className="manualLabel">
+            {edit ? "저장된 기록 수정" : "지난 실행 직접 입력"}
+          </div>
           <div className="dates">
             <label>
               시작 · 서울
               <input
                 type="datetime-local"
                 name="started_at"
+                disabled={edit?.source === "timer"}
                 required
                 value={start}
                 onChange={(e) => setStart(e.target.value)}
@@ -542,6 +634,7 @@ function Logs({ row, save }: { row: Row; save?: Save }) {
               <input
                 type="datetime-local"
                 name="ended_at"
+                disabled={edit?.source === "timer"}
                 required
                 value={end}
                 onChange={(e) => setEnd(e.target.value)}
@@ -550,7 +643,9 @@ function Logs({ row, save }: { row: Row; save?: Save }) {
           </div>
           <div className="between line">
             <span>예상 {durationText(row.estimated_minutes)}</span>
-            {duration > 0 ? (
+            {edit?.source === "timer" ? (
+              <span>타이머 기록 · 막힘 사유만 수정</span>
+            ) : duration > 0 ? (
               <>
                 <span>이번 실행 {durationText(duration)}</span>
                 <b className="tag">
@@ -592,7 +687,10 @@ function Logs({ row, save }: { row: Row; save?: Save }) {
               ))}
             </select>
           </label>
-          <button disabled={!(duration > 0)} className="primary">
+          <button
+            disabled={edit?.source !== "timer" && !(duration > 0)}
+            className="primary"
+          >
             {edit ? "기록 수정" : "실행 기록 저장"}
           </button>
           {edit && (
@@ -610,8 +708,23 @@ function Logs({ row, save }: { row: Row; save?: Save }) {
         .reverse()
         .map((l) => (
           <article key={l.id}>
-            <b>{durationText(l.actual_minutes)}</b> · {stamp(l.started_at)} ~{" "}
-            {stamp(l.ended_at)}
+            <b>{durationText(l.actual_minutes)}</b>
+            {l.source === "timer" && (
+              <small>
+                {" "}
+                · 타이머{" "}
+                {clockText(
+                  Math.max(
+                    0,
+                    Math.round(
+                      (Date.parse(l.ended_at) - Date.parse(l.started_at)) /
+                        1000,
+                    ),
+                  ),
+                )}
+              </small>
+            )}{" "}
+            · {stamp(l.started_at)} ~ {stamp(l.ended_at)}
             <p>
               {l.category} {l.blocker_reason}
             </p>
@@ -662,7 +775,9 @@ function Tasks({
   doTab: boolean;
   go: (tab: number) => void;
 }) {
-  const target = rows.find((t) => t.id === focus);
+  const target =
+    rows.find((t) => t.id === focus) ??
+    (doTab ? rows.find((t) => !t.done && t.timer_started_at) : undefined);
   const [selected, select] = useState(target?.id || "");
   const lastTab = useRef(doTab);
   useEffect(() => {
@@ -671,7 +786,14 @@ function Tasks({
       if (!doTab) {
         reset();
         setScope("new");
-      } else reset();
+      } else {
+        reset();
+        const running = rows.find((r) => !r.done && r.timer_started_at);
+        if (running) {
+          select(running.id);
+          setScope("active");
+        }
+      }
     }
   }, [doTab]);
   const [query, search] = useState(""),
@@ -682,7 +804,7 @@ function Tasks({
     [day, setDay] = useState(""),
     [sort, order] = useState("due");
   const [scope, setScope] = useState(
-    target?.done ? "done" : target?.logs.length ? "active" : "new",
+    target?.done ? "done" : target && inProgress(target) ? "active" : "new",
   );
   const [lastLogged, mark] = useState("");
   const lastCount = useRef(rows.length);
@@ -692,7 +814,7 @@ function Tasks({
     lastCount.current = rows.length;
   }, [rows.length]);
   const pending = rows.filter((t) => !t.done);
-  const fresh = pending.filter((t) => !t.logs.length);
+  const fresh = pending.filter((t) => !inProgress(t));
   const recent = pending.find((t) => t.id === lastLogged && t.logs.length);
   function reset() {
     mark("");
@@ -710,7 +832,7 @@ function Tasks({
   }
   function jump(id: string) {
     switchView(
-      rows.find((t) => t.id === id)?.logs.length ? "active" : "new",
+      rows.some((t) => t.id === id && inProgress(t)) ? "active" : "new",
       id,
     );
     go(1);
@@ -727,7 +849,7 @@ function Tasks({
         !doTab ||
         (scope === "done"
           ? t.done
-          : !t.done && (scope === "new" ? !t.logs.length : t.logs.length > 0)),
+          : !t.done && (scope === "new" ? !inProgress(t) : inProgress(t))),
     )
     .filter(
       (t) =>
@@ -801,10 +923,10 @@ function Tasks({
             </div>
             <p className="hint">
               {scope === "new"
-                ? "처음 기록한 일은 진행 중으로 이동해요. 이미 끝낸 일은 체크하세요."
+                ? "시작하기를 누르면 타이머가 실행돼요. 직접 기록하거나 이미 끝낸 일도 체크할 수 있어요."
                 : scope === "done"
-                  ? "체크를 해제하면 실행 기록 유무에 따라 진행 중이나 미시작으로 돌아가요."
-                  : "이어서 시간을 기록하거나, 끝낸 일은 왼쪽에 체크하세요."}
+                  ? "완료를 취소하면 실행 기록에 따라 일시정지 또는 미시작으로 돌아가요."
+                  : "실행 중인 일은 타이머를 멈추거나 완료하고, 일시정지한 일은 이어서 시작하세요."}
             </p>
           </>
         ) : (
@@ -926,7 +1048,14 @@ function Tasks({
           </p>
         )}
         {list.map((t) => (
-          <div className={"task " + (row === t ? "chosen" : "")} key={t.id}>
+          <div
+            className={
+              "task " +
+              (doTab ? "timerTask " : "") +
+              (row === t ? "chosen" : "")
+            }
+            key={t.id}
+          >
             <button
               className={"box " + (t.done ? "checked" : "")}
               role="checkbox"
@@ -951,8 +1080,11 @@ function Tasks({
               <span className={t.done ? "strike" : ""}>{t.title}</span>
               <span className="badges">
                 {doTab && (
-                  <small className="tag">
-                    {t.done ? "완료" : t.logs.length ? "진행 중" : "미시작"}
+                  <small className="tag timerStatus">
+                    {!t.done && t.timer_started_at && (
+                      <i className="timerDot" />
+                    )}{" "}
+                    {taskStatus(t)}
                   </small>
                 )}
                 {!doTab &&
@@ -969,6 +1101,30 @@ function Tasks({
               <small>{durationText(t.estimated_minutes)}</small>
               <small>{priorities[t.priority]}</small>
             </button>
+            {doTab && !t.done && (
+              <button
+                className="timerQuick"
+                aria-label={
+                  t.title +
+                  (t.timer_started_at
+                    ? " 일시정지"
+                    : inProgress(t)
+                      ? " 이어하기"
+                      : " 시작하기")
+                }
+                onClick={() =>
+                  save(
+                    {
+                      op: t.timer_started_at ? "pauseTimer" : "startTimer",
+                      task_id: t.id,
+                    },
+                    () => switchView("active", t.id),
+                  )
+                }
+              >
+                {t.timer_started_at ? <Pause /> : <Play />}
+              </button>
+            )}
             <button aria-label={t.title + " 편집"} onClick={() => edit(t)}>
               <Pencil />
             </button>
@@ -1031,10 +1187,7 @@ function Tasks({
           </div>
           {row ? (
             <div className="current">
-              <small>
-                {row.done ? "완료" : row.logs.length ? "진행 중" : "미시작"} ·
-                선택한 할 일
-              </small>
+              <small>{taskStatus(row)} · 선택한 할 일</small>
               <h3>{row.title}</h3>
               <p>
                 예상 {durationText(row.estimated_minutes)} · 실제{" "}
@@ -1072,6 +1225,13 @@ function Tasks({
           row={row}
           save={(values, after) =>
             save(values, (id) => {
+              if (values.op === "startTimer" || values.op === "pauseTimer")
+                switchView("active", row.id);
+              if (values.op === "complete")
+                switchView(
+                  values.done ? "done" : inProgress(row) ? "active" : "new",
+                  row.id,
+                );
               if (scope === "new" && values.op === "log") mark(row.id);
               after?.(id);
             })
@@ -1536,6 +1696,22 @@ function App() {
       if (!Array.isArray(result.plans)) throw Error();
       retry.current = null;
       setData(result);
+      if (
+        !body &&
+        !data &&
+        chosen &&
+        result.tasks.some(
+          (t: Row & { plan_id: string }) =>
+            t.plan_id === chosen &&
+            !t.deleted_at &&
+            t.timer_started_at &&
+            !result.task_completions.some(
+              (c: { task_id: string; revoked_at: string | null }) =>
+                c.task_id === t.id && !c.revoked_at,
+            ),
+        )
+      )
+        setTab(1);
       if (body) {
         close();
         if (body.op === "plan") move(result.id);
@@ -1873,8 +2049,9 @@ function App() {
               </p>
               <Guide />
               <p>
-                Do에서는 미시작인 일부터 보여요. 시간을 저장하면 진행 중으로,
-                완료를 체크하면 완료로 옮겨져요.
+                Do에서는 시작하기로 타이머를 실행하거나 직접 시간을 저장할 수
+                있어요. 일시정지하면 기록을 저장하고 완료하면 완료 목록으로
+                옮겨져요.
               </p>
             </>
           ) : modal === "수정 이력" ? (

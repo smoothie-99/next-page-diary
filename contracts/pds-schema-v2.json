@@ -53,10 +53,15 @@
           "type": "timestamptz",
           "nullable": true,
           "default": null
+        },
+        "source": {
+          "type": "text",
+          "nullable": false,
+          "default": "'manual'::text"
         }
       },
       "constraints": [
-        "CHECK (((actual_minutes > 0) AND (((actual_minutes * 60))::numeric = EXTRACT(epoch FROM (ended_at - started_at)))))",
+        "CHECK ((((source = 'manual'::text) AND (actual_minutes > 0) AND (((actual_minutes * 60))::numeric = EXTRACT(epoch FROM (ended_at - started_at)))) OR ((source = 'timer'::text) AND (ended_at >= started_at) AND ((actual_minutes)::numeric = round((EXTRACT(epoch FROM (ended_at - started_at)) / (60)::numeric))))))",
         "FOREIGN KEY (task_id) REFERENCES nextpage.tasks(id)",
         "PRIMARY KEY (id)"
       ]
@@ -299,6 +304,11 @@
           "type": "timestamptz",
           "nullable": true,
           "default": null
+        },
+        "timer_started_at": {
+          "type": "timestamptz",
+          "nullable": true,
+          "default": null
         }
       },
       "constraints": [
@@ -345,7 +355,8 @@
     "timestamps": "timestamptz, input YYYY-MM-DDTHH:mm KST, output ISO with offset",
     "period": "All active tasks of the selected plan by default. Optional due_date range inclusive on both ends. Include all active logs for those tasks.",
     "unit": "minutes",
-    "actual_minutes": "(ended_at-started_at) in whole minutes > 0",
+    "actual_minutes": "Manual logs: positive whole minutes. Timer logs: exact start/end seconds, duration rounded to nearest whole minute (zero allowed).",
+    "timer": "tasks.timer_started_at is a server timestamp; pause/complete inserts one closed timer log and clears the timestamp atomically.",
     "today": "server time in Asia/Seoul"
   },
   "rules": {

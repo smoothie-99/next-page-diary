@@ -390,3 +390,77 @@ test("조회 오류 후 재시도", async ({ page }) => {
       .getByRole("button", { name: "계획 추가", exact: true }),
   ).toBeEnabled();
 });
+
+test("타이머 시작·새로고침 복원·일시정지·재시작·완료", async ({
+  page: p,
+  request,
+}) => {
+  const post = async (values) => {
+    const resp = await request.post("/api/diary", {
+      data: { key: crypto.randomUUID(), ...values },
+    });
+    expect(resp.ok()).toBeTruthy();
+    return (await resp.json()).id;
+  };
+  const plan_id = await post({
+    op: "plan",
+    title: "타이머 UI 검증",
+    start_date: "2026-12-19",
+    end_date: "2026-12-20",
+    priority: 2,
+    estimated_minutes: 30,
+    success_criteria: "실행 복원",
+  });
+  const task_id = await post({
+    op: "task",
+    plan_id,
+    title: "타이머 기록",
+    due_date: "2026-12-19",
+    priority: 2,
+    estimated_minutes: 30,
+    tags: "검증",
+  });
+  await p.goto("/?plan=" + plan_id);
+  await p.getByRole("button", { name: "Do 실행", exact: true }).click();
+  await p.getByRole("button", { name: "시작하기", exact: true }).click();
+  await expect(p.locator(".timerPanel")).toHaveClass(/isRunning/);
+  await expect(p.locator(".task .timerDot")).toHaveCount(1);
+  await expect(p.locator(".scopes")).toContainText("진행 중 1");
+  const read = async () => await (await request.get("/api/diary")).json();
+  const started = (await read()).tasks.find(
+    (t) => t.id === task_id,
+  ).timer_started_at;
+  expect(started).toBeTruthy();
+  await p.reload();
+  await expect(p.locator(".timerPanel")).toHaveClass(/isRunning/);
+  await expect(p.locator(".timerClock")).not.toHaveText("00:00:00");
+  expect(
+    (await read()).tasks.find((t) => t.id === task_id).timer_started_at,
+  ).toBe(started);
+  await p.screenshot({ path: "test-results/timer.png", fullPage: true });
+  await p.setViewportSize({ width: 390, height: 844 });
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await p.screenshot({ path: "test-results/timer-mobile.png", fullPage: true });
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.getByRole("button", { name: "일시정지", exact: true }).click();
+  await expect(p.locator(".timerPanel .timerState")).toContainText("일시정지");
+  await expect(p.locator(".sheet h4")).toContainText("1건");
+  await p.getByRole("button", { name: "이어하기", exact: true }).click();
+  await expect(p.locator(".timerPanel")).toHaveClass(/isRunning/);
+  await p.getByRole("button", { name: "완료하기", exact: true }).click();
+  await expect(p.locator(".timerPanel .timerState")).toContainText("완료");
+  await expect(p.locator(".sheet h4")).toContainText("2건");
+  const d = await read();
+  expect(d.tasks.find((t) => t.id === task_id).timer_started_at).toBe(null);
+  expect(
+    d.execution_logs.filter(
+      (l) => l.task_id === task_id && l.source === "timer",
+    ),
+  ).toHaveLength(2);
+  expect(
+    d.task_completions.filter((c) => c.task_id === task_id && !c.revoked_at),
+  ).toHaveLength(1);
+  await post({ op: "deletePlan", plan_id, revision: 1 });
+});

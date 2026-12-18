@@ -49,4 +49,18 @@ DO $$ DECLARE tbl text; BEGIN
  FOREACH tbl IN ARRAY ARRAY['plans','plan_versions','tasks','execution_logs','task_completions','reviews','write_requests']
  LOOP EXECUTE format('ALTER TABLE nextpage.%I ENABLE ROW LEVEL SECURITY',tbl); END LOOP;
 END $$;
+-- Additive migration for existing v2 databases. The old API can still write manual logs.
+ALTER TABLE nextpage.tasks ADD COLUMN IF NOT EXISTS timer_started_at timestamptz;
+ALTER TABLE nextpage.execution_logs ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'manual';
+DO $$ BEGIN
+ IF NOT EXISTS (
+  SELECT 1 FROM pg_constraint WHERE conrelid='nextpage.execution_logs'::regclass AND conname='execution_duration_v2'
+ ) THEN
+  ALTER TABLE nextpage.execution_logs DROP CONSTRAINT IF EXISTS execution_logs_check;
+  ALTER TABLE nextpage.execution_logs ADD CONSTRAINT execution_duration_v2 CHECK (
+   (source='manual' AND actual_minutes>0 AND actual_minutes*60=extract(epoch from ended_at-started_at))
+   OR (source='timer' AND ended_at>=started_at AND actual_minutes=round(extract(epoch from ended_at-started_at)/60))
+  );
+ END IF;
+END $$;
 COMMIT;
