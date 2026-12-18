@@ -203,3 +203,52 @@
     font-size: 10px;
   }
 }
+
+/* One consistent plan picker from Home navigation and the plan heading. */
+.planPicker {
+  margin-top: 16px;
+}
+.planPickerColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px 20px;
+  gap: 12px;
+  align-items: start;
+  justify-items: start;
+  width: 100%;
+  padding: 12px 8px;
+  text-align: left;
+}
+.planPickerHead {
+  color: #625e54;
+  font-size: 12px;
+  padding-block: 6px;
+}
+.planPickerRow {
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+}
+.planPickerRow:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+.planPickerTitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.planPickerDate {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  padding-top: 2px;
+}
+.planPickerRow[aria-current="true"] {
+  background: var(--sage);
+  color: var(--green);
+}
+@media (max-width: 480px) {
+  .planPickerColumns {
+    grid-template-columns: minmax(0, 1fr) 80px 18px;
+    gap: 6px;
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+}

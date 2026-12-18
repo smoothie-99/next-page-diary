@@ -141,8 +141,40 @@ test("여러 계획의 달력 · 마감일 선택, 완료, 실행 및 회고 분
   );
   await click("Home 홈");
   await click("See 회고");
+  const assertPickerColumns = async () => {
+    const rows = await p
+      .locator(".planPickerColumns")
+      .evaluateAll((elements) =>
+        elements.map((row) =>
+          Array.from(row.children).map((cell) =>
+            Math.round(cell.getBoundingClientRect().left),
+          ),
+        ),
+      );
+    expect(rows).toHaveLength(4);
+    expect(rows.every((row) => row.every((x, col) => x === rows[0][col]))).toBe(
+      true,
+    );
+    expect(
+      await p
+        .locator(".planPicker")
+        .evaluate((e) => e.scrollWidth <= e.clientWidth),
+    ).toBe(true);
+  };
+  await assertPickerColumns();
+  await p.setViewportSize({ width: 390, height: 844 });
+  await assertPickerColumns();
   await p.getByRole("dialog").getByText("ALEPH 과제 수행").click();
   await expect(p.locator(".stats button").nth(0)).toContainText("6개");
+  await expect(p.locator(".stats button").nth(1)).toContainText("3개");
+  // The plan-heading control uses the same aligned picker, retaining the tab.
+  await click("계획 선택");
+  await assertPickerColumns();
+  await expect(p.locator(".planPickerRow[aria-current=true]")).toContainText(
+    "ALEPH 과제 수행",
+  );
+  await p.getByRole("dialog").getByText("운동 습관 만들기").click();
+  await expect(p.locator("h1")).toHaveText("운동 습관 만들기");
   await expect(p.locator(".stats button").nth(1)).toContainText("3개");
   for (const plan_id of ids)
     await post({ op: "deletePlan", plan_id, revision: 1 });
@@ -400,7 +432,11 @@ test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: 
   const txtResponse = await request.get("/api/diary?export=txt");
   expect(txtResponse.headers()["content-type"]).toContain("text/plain");
   expect(txtResponse.headers()["x-content-type-options"]).toBe("nosniff");
-  await p.getByLabel("계획 선택").selectOption(plan_id);
+  await click("계획 선택");
+  await p
+    .getByRole("dialog")
+    .getByText("다이어리 개발하기", { exact: true })
+    .click();
   expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
   );

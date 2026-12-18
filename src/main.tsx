@@ -1934,25 +1934,18 @@ function App() {
             </div>
             <section className="planHeading">
               <div>
-                <label className="switch">
+                <button
+                  className="switch"
+                  aria-label="계획 선택"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setPickTab(tab);
+                    show("계획 선택");
+                  }}
+                >
                   계획 선택 · {plans.length}개
                   <ChevronDown />
-                  <select
-                    aria-label="계획 선택"
-                    value={plan.id}
-                    onChange={(e) => {
-                      const old = tab;
-                      move(e.target.value);
-                      setTab(old);
-                    }}
-                  >
-                    {plans.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.title} · {p.start_date}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                </button>
                 <h1>{plan.title}</h1>
                 <div className="meta">
                   <CalendarDays /> {dateText(plan.start_date)}
@@ -2097,17 +2090,30 @@ function App() {
           ) : modal === "계획 선택" ? (
             <>
               <p>{tabs[pickTab]} 화면을 열 계획을 선택하세요.</p>
-              {plans.map((p) => (
-                <button
-                  key={p.id}
-                  className="revision between"
-                  onClick={() => navigate(p.id, pickTab)}
+              <div className="planPicker">
+                <div
+                  className="planPickerHead planPickerColumns"
+                  aria-hidden="true"
                 >
-                  {p.title}
-                  <small>{p.start_date}</small>
-                  <ChevronRight />
-                </button>
-              ))}
+                  <span>계획명</span>
+                  <span>시작일</span>
+                  <span />
+                </div>
+                {plans.map((p) => (
+                  <button
+                    key={p.id}
+                    className="planPickerRow planPickerColumns"
+                    aria-current={p.id === plan?.id ? "true" : undefined}
+                    onClick={() => navigate(p.id, pickTab)}
+                  >
+                    <span className="planPickerTitle">{p.title}</span>
+                    <small className="planPickerDate">
+                      {dateText(p.start_date)}
+                    </small>
+                    {p.id === plan?.id ? <Check /> : <ChevronRight />}
+                  </button>
+                ))}
+              </div>
             </>
           ) : modal === "사용 방법" ? (
             <>
