@@ -1,3 +1,4 @@
+import { exportText } from "./export-text.js";
 import { Problem, write, snapshot } from "./diary.js";
 export function handler(connect) {
   return async (req, res) => {
@@ -38,7 +39,23 @@ export function handler(connect) {
         const id = body ? await write(q, body) : undefined;
         return { ...(await snapshot(q)), id };
       });
-      if (req.url?.includes("export=1"))
+      const format =
+        req.method === "GET"
+          ? new URL(req.url || "/", "http://localhost").searchParams.get(
+              "export",
+            )
+          : null;
+      if (format === "txt") {
+        const content = exportText(result);
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        res.setHeader(
+          "Content-Disposition",
+          'attachment; filename="pds-export-' + result.today + '.txt"',
+        );
+        res.statusCode = 200;
+        return res.end(content);
+      }
+      if (format === "1")
         res.setHeader(
           "Content-Disposition",
           'attachment; filename="pds-export-' + result.today + '.json"',

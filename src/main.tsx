@@ -36,6 +36,7 @@ import Home from "./Home";
 import { validDate } from "./calendar";
 import "./style.css";
 import "./home.css";
+import "./lists.css";
 import { summary, kst } from "./metrics";
 
 type RecordBase = {
@@ -881,7 +882,7 @@ function Tasks({
     list.find((t) => t.id === selected) ?? list.find((t) => !t.done) ?? list[0];
   return (
     <div className="grid">
-      <section>
+      <section className="taskList">
         <div className="between">
           <h2>
             {doTab
@@ -1047,6 +1048,19 @@ function Tasks({
                   : "첫 할 일을 추가해 보세요."}
           </p>
         )}
+        {!!list.length && (
+          <div className="taskHead" aria-hidden="true">
+            <span />
+            <div className="taskColumns">
+              <span className="taskTitle">할 일</span>
+              <span className="badges">{doTab ? "상태" : "태그"}</span>
+              <span className="taskDue">마감일</span>
+              <span className="taskEstimate">예상 시간</span>
+              <span className="taskPriority">우선순위</span>
+            </div>
+            <span />
+          </div>
+        )}
         {list.map((t) => (
           <div
             className={
@@ -1068,7 +1082,7 @@ function Tasks({
               {t.done && <Check />}
             </button>
             <button
-              className="pick"
+              className="pick taskColumns"
               onClick={() => {
                 select(t.id);
                 if (innerWidth < 820)
@@ -1077,7 +1091,9 @@ function Tasks({
                     ?.scrollIntoView({ behavior: "smooth" });
               }}
             >
-              <span className={t.done ? "strike" : ""}>{t.title}</span>
+              <span className={"taskTitle " + (t.done ? "strike" : "")}>
+                {t.title}
+              </span>
               <span className="badges">
                 {doTab && (
                   <small className="tag timerStatus">
@@ -1094,40 +1110,48 @@ function Tasks({
                     </small>
                   ))}
               </span>
-              <small className={t.late ? "warn" : ""}>
-                {t.late ? "지연 · " : ""}
-                {dateText(t.due_date).slice(5)}
+              <small className={"taskDue " + (t.late ? "warn" : "")}>
+                <span>{dateText(t.due_date)}</span>
+                {t.late && <span className="dueNote">지연</span>}
               </small>
-              <small>{durationText(t.estimated_minutes)}</small>
-              <small>{priorities[t.priority]}</small>
+              <small className="taskEstimate">
+                {durationText(t.estimated_minutes)}
+              </small>
+              <small className="taskPriority">{priorities[t.priority]}</small>
             </button>
-            {doTab && !t.done && (
+            <div className="taskActions">
+              {doTab && !t.done && (
+                <button
+                  className="timerQuick"
+                  aria-label={
+                    t.title +
+                    (t.timer_started_at
+                      ? " 일시정지"
+                      : inProgress(t)
+                        ? " 이어하기"
+                        : " 시작하기")
+                  }
+                  onClick={() =>
+                    save(
+                      {
+                        op: t.timer_started_at ? "pauseTimer" : "startTimer",
+                        task_id: t.id,
+                      },
+                      () => switchView("active", t.id),
+                    )
+                  }
+                >
+                  {t.timer_started_at ? <Pause /> : <Play />}
+                </button>
+              )}
               <button
-                className="timerQuick"
-                aria-label={
-                  t.title +
-                  (t.timer_started_at
-                    ? " 일시정지"
-                    : inProgress(t)
-                      ? " 이어하기"
-                      : " 시작하기")
-                }
-                onClick={() =>
-                  save(
-                    {
-                      op: t.timer_started_at ? "pauseTimer" : "startTimer",
-                      task_id: t.id,
-                    },
-                    () => switchView("active", t.id),
-                  )
-                }
+                className="taskEdit"
+                aria-label={t.title + " 편집"}
+                onClick={() => edit(t)}
               >
-                {t.timer_started_at ? <Pause /> : <Play />}
+                <Pencil />
               </button>
-            )}
-            <button aria-label={t.title + " 편집"} onClick={() => edit(t)}>
-              <Pencil />
-            </button>
+            </div>
           </div>
         ))}
         {doTab && (
@@ -1136,6 +1160,14 @@ function Tasks({
               <summary>
                 지난 실행 기록 · {rows.reduce((n, t) => n + t.logs.length, 0)}건
               </summary>
+              {rows.some((t) => t.logs.length) && (
+                <div className="timeline historyHead" aria-hidden="true">
+                  <span>실행 일시 · 서울</span>
+                  <span>할 일</span>
+                  <span>소요 시간</span>
+                  <span />
+                </div>
+              )}
               {rows
                 .flatMap((t) => t.logs.map((l) => ({ t, l })))
                 .sort(
@@ -1155,8 +1187,15 @@ function Tasks({
                       );
                     }}
                   >
-                    {stamp(l.started_at)} · {t.title} ·{" "}
-                    {durationText(l.actual_minutes)} <ChevronRight />
+                    <span className="historyDate">
+                      <span>{stamp(l.started_at)}</span>
+                      <small>~ {stamp(l.ended_at)}</small>
+                    </span>
+                    <span className="historyTitle">{t.title}</span>
+                    <span className="historyDuration">
+                      {durationText(l.actual_minutes)}
+                    </span>
+                    <ChevronRight />
                   </button>
                 ))}
             </details>
@@ -1405,7 +1444,8 @@ function See({
             <section id="evidence" tabIndex={-1}>
               <h2>{reason || labels[selected]} 근거</h2>
               <div className="ledger head">
-                <span>할 일</span>
+                <span className="ledgerTitle">할 일</span>
+                <span className="ledgerDate">마감일</span>
                 <span>예상</span>
                 <span>실제</span>
                 <span>차이</span>
@@ -1414,15 +1454,11 @@ function See({
                 .filter((t) => !reason || reasons.get(reason)?.has(t.id))
                 .map((t) => (
                   <button key={t.id} className="ledger" onClick={() => open(t)}>
-                    <span>
+                    <span className="ledgerTitle">
                       {t.title}
                       <small>
-                        {t.due_date} ·{" "}
-                        {t.done
-                          ? "완료 " + stamp(t.completed)
-                          : t.late
-                            ? "지연"
-                            : "진행 중"}
+                        {taskStatus(t)}
+                        {t.done && " · " + stamp(t.completed)}
                       </small>
                       {selected === "blocked" &&
                         t.logs.map(
@@ -1431,6 +1467,9 @@ function See({
                               <small key={l.id}>{l.blocker_reason}</small>
                             ),
                         )}
+                    </span>
+                    <span className={"ledgerDate " + (t.late ? "warn" : "")}>
+                      {dateText(t.due_date)}
                     </span>
                     <span>
                       {durationText(t.estimated_minutes)}
@@ -1756,6 +1795,23 @@ function App() {
       after,
     );
   };
+  async function download(format: "json" | "txt") {
+    try {
+      const r = await fetch(
+        "/api/diary?export=" + (format === "json" ? "1" : "txt"),
+        { cache: "no-store" },
+      );
+      if (!r.ok) throw Error();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(await r.blob());
+      a.download = "pds-export-" + data?.today + "." + format;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      close();
+    } catch {
+      fail("내보내기에 실패했습니다.");
+    }
+  }
   const alert = error && (
     <div className="alert" role="alert">
       {error}{" "}
@@ -1806,22 +1862,7 @@ function App() {
             ))}
           </nav>
           <div className="tools">
-            <button
-              disabled={!data}
-              onClick={async () => {
-                try {
-                  const r = await fetch("/api/diary?export=1");
-                  if (!r.ok) throw Error();
-                  const a = document.createElement("a");
-                  a.href = URL.createObjectURL(await r.blob());
-                  a.download = "pds-export-" + data?.today + ".json";
-                  a.click();
-                  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-                } catch {
-                  fail("내보내기에 실패했습니다.");
-                }
-              }}
-            >
+            <button disabled={!data} onClick={() => show("내보내기")}>
               <Download />
               내보내기
             </button>
@@ -2026,7 +2067,34 @@ function App() {
       </main>
       {modal && (
         <Dialog title={modal} close={close}>
-          {modal === "계획 선택" ? (
+          {modal === "내보내기" ? (
+            <div className="exportChoices">
+              <button
+                className="exportChoice"
+                aria-label="TXT 내보내기"
+                onClick={() => download("txt")}
+              >
+                <Download />
+                <span>
+                  <b>TXT 내보내기</b>
+                  <small>메모장에서 읽기 좋은 다이어리 · 서울 시간 기준</small>
+                </span>
+                <ChevronRight />
+              </button>
+              <button
+                className="exportChoice"
+                aria-label="JSON 내보내기"
+                onClick={() => download("json")}
+              >
+                <Download />
+                <span>
+                  <b>JSON 내보내기</b>
+                  <small>원본 ID와 전체 데이터 · 검증 및 백업용</small>
+                </span>
+                <ChevronRight />
+              </button>
+            </div>
+          ) : modal === "계획 선택" ? (
             <>
               <p>{tabs[pickTab]} 화면을 열 계획을 선택하세요.</p>
               {plans.map((p) => (
