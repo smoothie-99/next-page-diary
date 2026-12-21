@@ -11,7 +11,7 @@ export default defineConfig({
     command: process.env.PDS_TEST_PG
       ? "node tests/preview.js"
       : "npm run dev -- --host 127.0.0.1 --port 5190 --strictPort",
-    url: "http://127.0.0.1:5190/api/diary",
+    url: "http://127.0.0.1:5190/",
     env: { PDS_TEST: "1" },
   },
 });

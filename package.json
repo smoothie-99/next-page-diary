@@ -12,7 +12,8 @@
     "start": "npm run build && vite preview --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1",
     "db:check": "node --env-file-if-exists=.env.local db/migrate.js --check",
-    "build:deploy": "npm run build && node db/migrate.js --deploy"
+    "build:deploy": "npm run build && node db/migrate.js --deploy",
+    "db:import-t06": "node --env-file-if-exists=.env.local db/import-t06.js"
   },
   "dependencies": {
     "@fontsource/noto-sans-kr": "^5.3.2",

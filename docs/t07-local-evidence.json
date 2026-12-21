@@ -1,0 +1,1320 @@
+{
+  "environment": "local HTTP handler, PGlite disposable DB, not deployed production",
+  "node": "v24.24.0",
+  "observedAt": "2026-12-21T03:44:31.689Z",
+  "checks": [
+    {
+      "label": "anonymous list",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary",
+        "headers": {}
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "로그인이 필요합니다."
+        }
+      }
+    },
+    {
+      "label": "A signup",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {},
+        "body": {
+          "op": "signup",
+          "username": "test_a",
+          "password": "[MASKED]"
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          }
+        }
+      }
+    },
+    {
+      "label": "B signup same password",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {},
+        "body": {
+          "op": "signup",
+          "username": "test_b",
+          "password": "[MASKED]"
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "user": {
+            "id": "d9d078d1-0d8b-4347-8ff2-df74f6f60ee4",
+            "username": "test_b"
+          }
+        }
+      }
+    },
+    {
+      "label": "duplicate normalized username",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {},
+        "body": {
+          "op": "signup",
+          "username": "TEST_A",
+          "password": "[MASKED]"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "이미 사용 중인 아이디입니다."
+        }
+      }
+    },
+    {
+      "label": "same password DB rows (disposable local accounts; random password not recorded)",
+      "rows": [
+        {
+          "username": "test_a",
+          "password_hash": "scrypt$131072$8$1$933ae2fea395664c7514e99899723ff5$13642155e42b9a217e772b3a96384b6831a9f85f70c0dad224dc6795f0a5507e846dc762e131e753c7f5280cf3ed8818b95d220dd2b8b6abacd3c2d6f90a34b5"
+        },
+        {
+          "username": "test_b",
+          "password_hash": "scrypt$131072$8$1$a28ca149b9a7e636cc43778e68511f14$bb38d1b1a0892504f86f9ab62e13cc158cf339d7979d617dea8d02d42871bee496f0da338eaadcce51711f35d88eaa75cf8db0112202cf9a1493176d7209ebc8"
+        }
+      ]
+    },
+    {
+      "label": "wrong password",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {},
+        "body": {
+          "op": "login",
+          "username": "test_a",
+          "password": "[MASKED]"
+        }
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "아이디 또는 비밀번호가 올바르지 않습니다."
+        }
+      }
+    },
+    {
+      "label": "unknown username",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {},
+        "body": {
+          "op": "login",
+          "username": "test_unknown",
+          "password": "[MASKED]"
+        }
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "아이디 또는 비밀번호가 올바르지 않습니다."
+        }
+      }
+    },
+    {
+      "label": "A login",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {},
+        "body": {
+          "op": "login",
+          "username": "test_a",
+          "password": "[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          }
+        },
+        "setCookie": "__Host-nextpage=[MASKED]; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800; Secure"
+      }
+    },
+    {
+      "label": "B login",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {},
+        "body": {
+          "op": "login",
+          "username": "test_b",
+          "password": "[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d9d078d1-0d8b-4347-8ff2-df74f6f60ee4",
+            "username": "test_b"
+          }
+        },
+        "setCookie": "__Host-nextpage=[MASKED]; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800; Secure"
+      }
+    },
+    {
+      "label": "own create A private",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "plan",
+          "title": "A private",
+          "start_date": "2026-12-21",
+          "end_date": "2026-12-21",
+          "priority": 2,
+          "estimated_minutes": 30,
+          "success_criteria": "Test only",
+          "key": "e2eaad8b-a473-432f-8c5a-301251c3fc5e"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          },
+          "plans": [
+            "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9"
+          ],
+          "tasks": [],
+          "logs": [],
+          "reviews": [],
+          "id": "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9"
+        }
+      }
+    },
+    {
+      "label": "own create B private",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "plan",
+          "title": "B private",
+          "start_date": "2026-12-21",
+          "end_date": "2026-12-21",
+          "priority": 2,
+          "estimated_minutes": 30,
+          "success_criteria": "Test only",
+          "key": "e2eaad8b-a473-432f-8c5a-301251c3fc5e"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d9d078d1-0d8b-4347-8ff2-df74f6f60ee4",
+            "username": "test_b"
+          },
+          "plans": [
+            "15491a5b-e094-4ae7-84ef-621c96a26a85"
+          ],
+          "tasks": [],
+          "logs": [],
+          "reviews": [],
+          "id": "15491a5b-e094-4ae7-84ef-621c96a26a85"
+        }
+      }
+    },
+    {
+      "label": "test_a own detail",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary?record=f1aeae90-5182-4c62-b4f3-ad95bd8da7e9",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "plan": {
+            "owner_id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "id": "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9",
+            "source_review_id": null,
+            "applied_improvement": null,
+            "created_at": "2026-12-21T03:44:28.53+00:00",
+            "deleted_at": null
+          },
+          "versions": [
+            {
+              "plan_id": "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9",
+              "version": 1,
+              "title": "A private",
+              "start_date": "2026-12-21",
+              "end_date": "2026-12-21",
+              "priority": 2,
+              "success_criteria": "Test only",
+              "estimated_minutes": 30,
+              "change_reason": null,
+              "created_at": "2026-12-21T03:44:28.53+00:00"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "test_a foreign read",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary?record=15491a5b-e094-4ae7-84ef-621c96a26a85",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "기록을 찾을 수 없습니다."
+        }
+      }
+    },
+    {
+      "label": "test_a own update",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "plan",
+          "title": "Security test",
+          "start_date": "2026-12-21",
+          "end_date": "2026-12-21",
+          "priority": 2,
+          "estimated_minutes": 30,
+          "success_criteria": "Test only",
+          "id": "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9",
+          "revision": 1,
+          "key": "20fa20ce-e09b-4844-8a93-0746368c14b1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          },
+          "plans": [
+            "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9"
+          ],
+          "tasks": [],
+          "logs": [],
+          "reviews": [],
+          "id": "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9"
+        }
+      }
+    },
+    {
+      "label": "test_a victim before",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d9d078d1-0d8b-4347-8ff2-df74f6f60ee4",
+            "username": "test_b"
+          },
+          "plans": [
+            "15491a5b-e094-4ae7-84ef-621c96a26a85"
+          ],
+          "tasks": [],
+          "logs": [],
+          "reviews": []
+        }
+      }
+    },
+    {
+      "label": "test_a foreign update",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "plan",
+          "title": "Security test",
+          "start_date": "2026-12-21",
+          "end_date": "2026-12-21",
+          "priority": 2,
+          "estimated_minutes": 30,
+          "success_criteria": "Test only",
+          "id": "15491a5b-e094-4ae7-84ef-621c96a26a85",
+          "revision": 1,
+          "key": "c6a73d8e-b923-4392-a820-3e5afc251937"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "기록을 찾을 수 없습니다."
+        }
+      }
+    },
+    {
+      "label": "test_a foreign delete",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "deletePlan",
+          "plan_id": "15491a5b-e094-4ae7-84ef-621c96a26a85",
+          "revision": 1,
+          "key": "a66d64c9-cfa3-4f64-98d2-c851671d136f"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "기록을 찾을 수 없습니다."
+        }
+      }
+    },
+    {
+      "label": "test_a foreign child create",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "task",
+          "plan_id": "15491a5b-e094-4ae7-84ef-621c96a26a85",
+          "title": "denied",
+          "due_date": "2026-12-21",
+          "priority": 1,
+          "estimated_minutes": 10,
+          "key": "7711076d-a7ac-4a00-a9a0-755605f221df"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "기록을 찾을 수 없습니다."
+        }
+      }
+    },
+    {
+      "label": "test_a forged list query/header",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary?user_id=d9d078d1-0d8b-4347-8ff2-df74f6f60ee4",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]",
+          "X-User-Id": "d9d078d1-0d8b-4347-8ff2-df74f6f60ee4"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          },
+          "plans": [
+            "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9"
+          ],
+          "tasks": [],
+          "logs": [],
+          "reviews": []
+        }
+      }
+    },
+    {
+      "label": "test_a forged body/header/query own write",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary?owner_id=d9d078d1-0d8b-4347-8ff2-df74f6f60ee4",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]",
+          "X-User-Id": "d9d078d1-0d8b-4347-8ff2-df74f6f60ee4"
+        },
+        "body": {
+          "op": "task",
+          "plan_id": "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9",
+          "owner_id": "d9d078d1-0d8b-4347-8ff2-df74f6f60ee4",
+          "user_id": "d9d078d1-0d8b-4347-8ff2-df74f6f60ee4",
+          "title": "own task",
+          "due_date": "2026-12-21",
+          "priority": 1,
+          "estimated_minutes": 10,
+          "key": "de439341-f505-4e9e-9341-5ac88a144164"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          },
+          "plans": [
+            "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9"
+          ],
+          "tasks": [
+            "77d02362-f410-46a8-a615-53ce10ca1d01"
+          ],
+          "logs": [],
+          "reviews": [],
+          "id": "77d02362-f410-46a8-a615-53ce10ca1d01"
+        }
+      }
+    },
+    {
+      "label": "test_a victim after",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d9d078d1-0d8b-4347-8ff2-df74f6f60ee4",
+            "username": "test_b"
+          },
+          "plans": [
+            "15491a5b-e094-4ae7-84ef-621c96a26a85"
+          ],
+          "tasks": [],
+          "logs": [],
+          "reviews": []
+        }
+      }
+    },
+    {
+      "label": "test_a victim unchanged",
+      "before": {
+        "plans": 1,
+        "tasks": 0
+      },
+      "after": {
+        "plans": 1,
+        "tasks": 0
+      },
+      "deepEqual": true
+    },
+    {
+      "label": "test_a own export",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary?export=1",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          },
+          "plans": [
+            "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9"
+          ],
+          "tasks": [
+            "77d02362-f410-46a8-a615-53ce10ca1d01"
+          ],
+          "logs": [],
+          "reviews": []
+        }
+      }
+    },
+    {
+      "label": "test_b own detail",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary?record=15491a5b-e094-4ae7-84ef-621c96a26a85",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "plan": {
+            "owner_id": "d9d078d1-0d8b-4347-8ff2-df74f6f60ee4",
+            "id": "15491a5b-e094-4ae7-84ef-621c96a26a85",
+            "source_review_id": null,
+            "applied_improvement": null,
+            "created_at": "2026-12-21T03:44:28.546+00:00",
+            "deleted_at": null
+          },
+          "versions": [
+            {
+              "plan_id": "15491a5b-e094-4ae7-84ef-621c96a26a85",
+              "version": 1,
+              "title": "B private",
+              "start_date": "2026-12-21",
+              "end_date": "2026-12-21",
+              "priority": 2,
+              "success_criteria": "Test only",
+              "estimated_minutes": 30,
+              "change_reason": null,
+              "created_at": "2026-12-21T03:44:28.546+00:00"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "test_b foreign read",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary?record=f1aeae90-5182-4c62-b4f3-ad95bd8da7e9",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "기록을 찾을 수 없습니다."
+        }
+      }
+    },
+    {
+      "label": "test_b own update",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "plan",
+          "title": "Security test",
+          "start_date": "2026-12-21",
+          "end_date": "2026-12-21",
+          "priority": 2,
+          "estimated_minutes": 30,
+          "success_criteria": "Test only",
+          "id": "15491a5b-e094-4ae7-84ef-621c96a26a85",
+          "revision": 1,
+          "key": "f65de7e6-73e1-4deb-8655-036b945caa39"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d9d078d1-0d8b-4347-8ff2-df74f6f60ee4",
+            "username": "test_b"
+          },
+          "plans": [
+            "15491a5b-e094-4ae7-84ef-621c96a26a85"
+          ],
+          "tasks": [],
+          "logs": [],
+          "reviews": [],
+          "id": "15491a5b-e094-4ae7-84ef-621c96a26a85"
+        }
+      }
+    },
+    {
+      "label": "test_b victim before",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          },
+          "plans": [
+            "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9"
+          ],
+          "tasks": [
+            "77d02362-f410-46a8-a615-53ce10ca1d01"
+          ],
+          "logs": [],
+          "reviews": []
+        }
+      }
+    },
+    {
+      "label": "test_b foreign update",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "plan",
+          "title": "Security test",
+          "start_date": "2026-12-21",
+          "end_date": "2026-12-21",
+          "priority": 2,
+          "estimated_minutes": 30,
+          "success_criteria": "Test only",
+          "id": "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9",
+          "revision": 1,
+          "key": "74ce287e-ea5a-46d7-b9e4-8be12cd427de"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "기록을 찾을 수 없습니다."
+        }
+      }
+    },
+    {
+      "label": "test_b foreign delete",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "deletePlan",
+          "plan_id": "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9",
+          "revision": 1,
+          "key": "666d825f-eb1d-4c56-aafb-8a95f216001b"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "기록을 찾을 수 없습니다."
+        }
+      }
+    },
+    {
+      "label": "test_b foreign child create",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "task",
+          "plan_id": "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9",
+          "title": "denied",
+          "due_date": "2026-12-21",
+          "priority": 1,
+          "estimated_minutes": 10,
+          "key": "a85c4516-f7f1-4f42-ad30-ebf0f1ffc009"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "기록을 찾을 수 없습니다."
+        }
+      }
+    },
+    {
+      "label": "test_b forged list query/header",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary?user_id=d5dfed28-a1b5-412b-a194-925633c59180",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]",
+          "X-User-Id": "d5dfed28-a1b5-412b-a194-925633c59180"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d9d078d1-0d8b-4347-8ff2-df74f6f60ee4",
+            "username": "test_b"
+          },
+          "plans": [
+            "15491a5b-e094-4ae7-84ef-621c96a26a85"
+          ],
+          "tasks": [],
+          "logs": [],
+          "reviews": []
+        }
+      }
+    },
+    {
+      "label": "test_b forged body/header/query own write",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary?owner_id=d5dfed28-a1b5-412b-a194-925633c59180",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]",
+          "X-User-Id": "d5dfed28-a1b5-412b-a194-925633c59180"
+        },
+        "body": {
+          "op": "task",
+          "plan_id": "15491a5b-e094-4ae7-84ef-621c96a26a85",
+          "owner_id": "d5dfed28-a1b5-412b-a194-925633c59180",
+          "user_id": "d5dfed28-a1b5-412b-a194-925633c59180",
+          "title": "own task",
+          "due_date": "2026-12-21",
+          "priority": 1,
+          "estimated_minutes": 10,
+          "key": "03c88b9b-c1b2-48d9-bd59-4aad5e0107a7"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d9d078d1-0d8b-4347-8ff2-df74f6f60ee4",
+            "username": "test_b"
+          },
+          "plans": [
+            "15491a5b-e094-4ae7-84ef-621c96a26a85"
+          ],
+          "tasks": [
+            "6d64eff4-a65c-4a10-984f-0666577ff31d"
+          ],
+          "logs": [],
+          "reviews": [],
+          "id": "6d64eff4-a65c-4a10-984f-0666577ff31d"
+        }
+      }
+    },
+    {
+      "label": "test_b victim after",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          },
+          "plans": [
+            "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9"
+          ],
+          "tasks": [
+            "77d02362-f410-46a8-a615-53ce10ca1d01"
+          ],
+          "logs": [],
+          "reviews": []
+        }
+      }
+    },
+    {
+      "label": "test_b victim unchanged",
+      "before": {
+        "plans": 1,
+        "tasks": 1
+      },
+      "after": {
+        "plans": 1,
+        "tasks": 1
+      },
+      "deepEqual": true
+    },
+    {
+      "label": "test_b own export",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary?export=1",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d9d078d1-0d8b-4347-8ff2-df74f6f60ee4",
+            "username": "test_b"
+          },
+          "plans": [
+            "15491a5b-e094-4ae7-84ef-621c96a26a85"
+          ],
+          "tasks": [
+            "6d64eff4-a65c-4a10-984f-0666577ff31d"
+          ],
+          "logs": [],
+          "reviews": []
+        }
+      }
+    },
+    {
+      "label": "test_a own temporary plan",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "plan",
+          "title": "Security test",
+          "start_date": "2026-12-21",
+          "end_date": "2026-12-21",
+          "priority": 2,
+          "estimated_minutes": 30,
+          "success_criteria": "Test only",
+          "key": "ecf36df9-edfb-41c3-aed6-016fb1eaaf5f"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          },
+          "plans": [
+            "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9",
+            "85946d5b-fa26-4edc-a907-f4165036f277"
+          ],
+          "tasks": [
+            "77d02362-f410-46a8-a615-53ce10ca1d01"
+          ],
+          "logs": [],
+          "reviews": [],
+          "id": "85946d5b-fa26-4edc-a907-f4165036f277"
+        }
+      }
+    },
+    {
+      "label": "test_a own delete",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "deletePlan",
+          "plan_id": "85946d5b-fa26-4edc-a907-f4165036f277",
+          "revision": 1,
+          "key": "e0a7d19f-5a02-4347-9cb5-053c048b4611"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          },
+          "plans": [
+            "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9",
+            "85946d5b-fa26-4edc-a907-f4165036f277"
+          ],
+          "tasks": [
+            "77d02362-f410-46a8-a615-53ce10ca1d01"
+          ],
+          "logs": [],
+          "reviews": [],
+          "id": "85946d5b-fa26-4edc-a907-f4165036f277"
+        }
+      }
+    },
+    {
+      "label": "test_a deleted own detail",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary?record=85946d5b-fa26-4edc-a907-f4165036f277",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "기록을 찾을 수 없습니다."
+        }
+      }
+    },
+    {
+      "label": "cross origin rejected",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]",
+          "Origin": "https://foreign.invalid"
+        },
+        "body": {
+          "op": "logout"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": "잘못된 요청입니다."
+        }
+      }
+    },
+    {
+      "label": "A valid session before logout",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          },
+          "plans": [
+            "f1aeae90-5182-4c62-b4f3-ad95bd8da7e9",
+            "85946d5b-fa26-4edc-a907-f4165036f277"
+          ],
+          "tasks": [
+            "77d02362-f410-46a8-a615-53ce10ca1d01"
+          ],
+          "logs": [],
+          "reviews": []
+        }
+      }
+    },
+    {
+      "label": "A logout",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "logout"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": null
+        },
+        "setCookie": "__Host-nextpage=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0; Secure"
+      }
+    },
+    {
+      "label": "A identical cookie replay after logout",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "로그인이 필요합니다."
+        }
+      }
+    },
+    {
+      "label": "A login again",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {},
+        "body": {
+          "op": "login",
+          "username": "test_a",
+          "password": "[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          }
+        },
+        "setCookie": "__Host-nextpage=[MASKED]; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800; Secure"
+      }
+    },
+    {
+      "label": "A second active session",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {},
+        "body": {
+          "op": "login",
+          "username": "test_a",
+          "password": "[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          }
+        },
+        "setCookie": "__Host-nextpage=[MASKED]; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800; Secure"
+      }
+    },
+    {
+      "label": "A password change",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "password",
+          "password": "[MASKED]",
+          "newPassword": "[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": null
+        },
+        "setCookie": "__Host-nextpage=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0; Secure"
+      }
+    },
+    {
+      "label": "A password change invalidates current",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "로그인이 필요합니다."
+        }
+      }
+    },
+    {
+      "label": "A password change invalidates other",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "로그인이 필요합니다."
+        }
+      }
+    },
+    {
+      "label": "old password invalid",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {},
+        "body": {
+          "op": "login",
+          "username": "test_a",
+          "password": "[MASKED]"
+        }
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "아이디 또는 비밀번호가 올바르지 않습니다."
+        }
+      }
+    },
+    {
+      "label": "new password login",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {},
+        "body": {
+          "op": "login",
+          "username": "test_a",
+          "password": "[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          }
+        },
+        "setCookie": "__Host-nextpage=[MASKED]; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800; Secure"
+      }
+    },
+    {
+      "label": "expired session rejected",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "로그인이 필요합니다."
+        }
+      }
+    },
+    {
+      "label": "A login after expiry",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {},
+        "body": {
+          "op": "login",
+          "username": "test_a",
+          "password": "[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": {
+            "id": "d5dfed28-a1b5-412b-a194-925633c59180",
+            "username": "test_a"
+          }
+        },
+        "setCookie": "__Host-nextpage=[MASKED]; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800; Secure"
+      }
+    },
+    {
+      "label": "A delete account",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "deleteAccount",
+          "password": "[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": null
+        },
+        "setCookie": "__Host-nextpage=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0; Secure"
+      }
+    },
+    {
+      "label": "A deleted session invalid",
+      "request": {
+        "method": "GET",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        }
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "로그인이 필요합니다."
+        }
+      }
+    },
+    {
+      "label": "T06 format fixture migration: IDs preserved; duplicate import denied",
+      "counts": {
+        "plans": 1,
+        "versions": 2,
+        "tasks": 1
+      }
+    },
+    {
+      "label": "B delete account",
+      "request": {
+        "method": "POST",
+        "path": "/api/diary",
+        "headers": {
+          "Cookie": "__Host-nextpage=[MASKED]"
+        },
+        "body": {
+          "op": "deleteAccount",
+          "password": "[MASKED]"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "user": null
+        },
+        "setCookie": "__Host-nextpage=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0; Secure"
+      }
+    }
+  ]
+}

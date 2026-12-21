@@ -11,6 +11,11 @@ export async function verifyDiary(transaction) {
   try {
     await transaction(async (q) => {
       await q("SET LOCAL lock_timeout = '5s'");
+      const [probe] = await q(
+        "INSERT INTO nextpage_t07.users(username,password_hash) VALUES($1,'probe-rollback-only') RETURNING id",
+        ["probe_" + randomUUID().replaceAll("-", "").slice(0, 24)],
+      );
+      q.owner = probe.id;
       plan_id = await write(q, {
         key,
         op: "plan",
@@ -78,8 +83,8 @@ export async function verifyDiary(transaction) {
   }
   const rows = await transaction((q) =>
     q(
-      `SELECT 1 FROM nextpage.plans WHERE id = $1
-       UNION ALL SELECT 1 FROM nextpage.write_requests WHERE request_key = $2`,
+      `SELECT 1 FROM nextpage_t07.plans WHERE id = $1
+       UNION ALL SELECT 1 FROM nextpage_t07.write_requests WHERE request_key = $2`,
       [plan_id, key],
     ),
   );

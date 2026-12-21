@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { connection } from "../server/postgres.js";
 const sql = connection();
 const columns =
-  await sql`select table_name,column_name,udt_name,is_nullable,column_default from information_schema.columns where table_schema='nextpage' order by table_name,ordinal_position`;
+  await sql`select table_name,column_name,udt_name,is_nullable,column_default from information_schema.columns where table_schema='nextpage_t07' order by table_name,ordinal_position`;
 if (!columns.length) throw Error("Run db:setup first");
 const tables = {};
 for (const c of columns) {
@@ -14,14 +14,14 @@ for (const c of columns) {
   };
 }
 const constraints =
-  await sql`select conrelid::regclass::text as name,pg_get_constraintdef(oid) as rule from pg_constraint where connamespace='nextpage'::regnamespace and contype in ('p','f','u','c') order by name,rule`;
+  await sql`select conrelid::regclass::text as name,pg_get_constraintdef(oid) as rule from pg_constraint where connamespace='nextpage_t07'::regnamespace and contype in ('p','f','u','c') order by name,rule`;
 for (const c of constraints)
   tables[c.name.split(".").pop()].constraints.push(c.rule);
 const indexes =
-  await sql`select indexdef from pg_indexes where schemaname='nextpage' and indexname='one_completion'`;
+  await sql`select indexdef from pg_indexes where schemaname='nextpage_t07' and indexname='one_completion'`;
 const contract = {
-  version: 2,
-  schema: "nextpage",
+  version: 3,
+  schema: "nextpage_t07",
   tables,
   partialIndexes: indexes.map((i) => i.indexdef),
   dateRules: {
@@ -54,7 +54,7 @@ const contract = {
   },
 };
 await writeFile(
-  "contracts/pds-schema-v2.json",
+  "contracts/pds-schema-v3.json",
   JSON.stringify(contract, null, 2) + "\n",
 );
 await sql.end();

@@ -1,8 +1,27 @@
 import { test, expect } from "@playwright/test";
+test.beforeEach(async ({ page }) => {
+  const username = "ui_" + crypto.randomUUID().replaceAll("-", "").slice(0, 20);
+  const password = crypto.randomUUID();
+  expect(
+    (
+      await page.request.post("/api/diary", {
+        data: { op: "signup", username, password },
+      })
+    ).status(),
+  ).toBe(201);
+  expect(
+    (
+      await page.request.post("/api/diary", {
+        data: { op: "login", username, password },
+      })
+    ).status(),
+  ).toBe(200);
+});
 test("여러 계획의 달력 · 마감일 선택, 완료, 실행 및 회고 분리", async ({
   page: p,
-  request,
+  request: _request,
 }) => {
+  const request = p.request;
   const post = async (values) => {
     const res = await request.post("/api/diary", {
       data: { key: crypto.randomUUID(), ...values },
@@ -179,7 +198,8 @@ test("여러 계획의 달력 · 마감일 선택, 완료, 실행 및 회고 분
   for (const plan_id of ids)
     await post({ op: "deletePlan", plan_id, revision: 1 });
 });
-test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: p, request }) => {
+test("다음장 • 계획에서 회고와 다음 계획까지", async ({ page: p }) => {
+  const request = p.request;
   const errors = [];
   const leaked = /DATABASE_URL|sb_secret_|postgres(ql)?:\/\//i;
   p.on("console", (e) => {
@@ -468,8 +488,9 @@ test("조회 오류 후 재시도", async ({ page }) => {
 
 test("타이머 시작·새로고침 복원·일시정지·재시작·완료", async ({
   page: p,
-  request,
+  request: _request,
 }) => {
+  const request = p.request;
   const post = async (values) => {
     const resp = await request.post("/api/diary", {
       data: { key: crypto.randomUUID(), ...values },

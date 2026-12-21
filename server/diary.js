@@ -56,7 +56,22 @@ const tables = [
   "task_completions",
   "reviews",
 ];
+// Scope every read to the authenticated owner, including deleted history and descendants.
+const scopes = {
+  plans: "r.owner_id=$1",
+  plan_versions:
+    "EXISTS (SELECT 1 FROM nextpage_t07.plans p WHERE p.id=r.plan_id AND p.owner_id=$1)",
+  tasks:
+    "EXISTS (SELECT 1 FROM nextpage_t07.plans p WHERE p.id=r.plan_id AND p.owner_id=$1)",
+  reviews:
+    "EXISTS (SELECT 1 FROM nextpage_t07.plans p WHERE p.id=r.plan_id AND p.owner_id=$1)",
+  execution_logs:
+    "EXISTS (SELECT 1 FROM nextpage_t07.tasks t JOIN nextpage_t07.plans p ON p.id=t.plan_id WHERE t.id=r.task_id AND p.owner_id=$1)",
+  task_completions:
+    "EXISTS (SELECT 1 FROM nextpage_t07.tasks t JOIN nextpage_t07.plans p ON p.id=t.plan_id WHERE t.id=r.task_id AND p.owner_id=$1)",
+};
 export async function snapshot(q) {
+  const owner = uuid(q.owner);
   const [data] = await q(
     "SELECT " +
       tables
@@ -64,31 +79,35 @@ export async function snapshot(q) {
           (table) =>
             "(SELECT coalesce(json_agg(r ORDER BY " +
             (table === "task_completions" ? "completed_at" : "created_at") +
-            "),'[]') FROM nextpage." +
+            "),'[]') FROM nextpage_t07." +
             table +
-            " r) AS " +
+            " r WHERE " +
+            scopes[table] +
+            ") AS " +
             table,
         )
         .join(","),
+    [owner],
   );
   return {
     ...data,
     today: kst().slice(0, 10),
-    schemaVersion: 2,
+    schemaVersion: 3,
     timezone: "Asia/Seoul",
     unit: "minutes",
   };
 }
 export async function write(q, body) {
   check(body && typeof body === "object");
+  const owner = uuid(q.owner);
   const { key, ...input } = body;
   uuid(key);
   const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
-  // Serialize short writes in this shared diary. Readers still see the previous snapshot.
-  await q("LOCK TABLE nextpage.write_requests IN EXCLUSIVE MODE");
+  // Serialize writes only within the authenticated account.
+  await q("SELECT id FROM nextpage_t07.users WHERE id=$1 FOR UPDATE", [owner]);
   const [prev] = await q(
-    "SELECT * FROM nextpage.write_requests WHERE request_key=$1",
-    [key],
+    "SELECT * FROM nextpage_t07.write_requests WHERE request_key=$1 AND owner_id=$2",
+    [key, owner],
   );
   if (prev) {
     check(prev.payload_hash === hash, "같은 요청 키의 내용이 다릅니다.", 409);
@@ -96,21 +115,21 @@ export async function write(q, body) {
   }
   const result = await apply(q, input);
   await q(
-    "INSERT INTO nextpage.write_requests(request_key,payload_hash,result_id) VALUES($1,$2,$3)",
-    [key, hash, result],
+    "INSERT INTO nextpage_t07.write_requests(request_key,payload_hash,result_id,owner_id) VALUES($1,$2,$3,$4)",
+    [key, hash, result, owner],
   );
   return result;
 }
-// The write-request lock serializes timer transitions, including repeated clicks.
+// The account row lock serializes timer transitions, including repeated clicks.
 async function stopTimer(q, task) {
   if (!task.timer_started_at) return;
   await q(
     `WITH stopped AS (
-    UPDATE nextpage.tasks SET timer_started_at=NULL WHERE id=$1 AND timer_started_at IS NOT NULL RETURNING id
+    UPDATE nextpage_t07.tasks SET timer_started_at=NULL WHERE id=$1 AND timer_started_at IS NOT NULL RETURNING id
   ), duration AS (
     SELECT id, $2::timestamptz AS started_at, greatest($2::timestamptz, date_trunc('second', clock_timestamp())) AS ended_at FROM stopped
   )
-  INSERT INTO nextpage.execution_logs(task_id, started_at, ended_at, actual_minutes, source)
+  INSERT INTO nextpage_t07.execution_logs(task_id, started_at, ended_at, actual_minutes, source)
   SELECT id, started_at, ended_at, round(extract(epoch FROM ended_at-started_at)/60)::int, 'timer' FROM duration`,
     [task.id, task.timer_started_at],
   );
@@ -154,13 +173,13 @@ async function apply(q, b) {
           409,
         );
       pid = await getId(
-        "INSERT INTO nextpage.plans(source_review_id,applied_improvement) VALUES($1,$2)",
-        [source?.id ?? null, source?.improvement ?? null],
+        "INSERT INTO nextpage_t07.plans(source_review_id,applied_improvement,owner_id) VALUES($1,$2,$3)",
+        [source?.id ?? null, source?.improvement ?? null, q.owner],
       );
     }
     check(date(b.start_date) <= date(b.end_date));
     await q(
-      "INSERT INTO nextpage.plan_versions(plan_id,version,title,start_date,end_date,priority,success_criteria,estimated_minutes,change_reason) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+      "INSERT INTO nextpage_t07.plan_versions(plan_id,version,title,start_date,end_date,priority,success_criteria,estimated_minutes,change_reason) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
       [
         pid,
         ver,
@@ -198,7 +217,7 @@ async function apply(q, b) {
     ))
       await stopTimer(q, task);
     await q(
-      "UPDATE nextpage.plans SET deleted_at=now(),source_review_id=NULL WHERE id=$1",
+      "UPDATE nextpage_t07.plans SET deleted_at=now(),source_review_id=NULL WHERE id=$1",
       [p.id],
     );
     return p.id;
@@ -209,7 +228,7 @@ async function apply(q, b) {
     check(!from || !to || from <= to);
     const { rows, metrics } = summary(data, p.id, from, to);
     return getId(
-      "INSERT INTO nextpage.reviews(plan_id,period_from,period_to,as_of_kst,metrics,evidence,reflection,improvement) VALUES($1,$2,$3,$4,$5::text::jsonb,$6::text::jsonb,$7,$8)",
+      "INSERT INTO nextpage_t07.reviews(plan_id,period_from,period_to,as_of_kst,metrics,evidence,reflection,improvement) VALUES($1,$2,$3,$4,$5::text::jsonb,$6::text::jsonb,$7,$8)",
       [
         p.id,
         from,
@@ -229,7 +248,9 @@ async function apply(q, b) {
       "후속 계획에 연결된 회고입니다.",
       409,
     );
-    await q("UPDATE nextpage.reviews SET deleted_at=now() WHERE id=$1", [id]);
+    await q("UPDATE nextpage_t07.reviews SET deleted_at=now() WHERE id=$1", [
+      id,
+    ]);
     return id;
   }
   if (op === "task") {
@@ -250,14 +271,14 @@ async function apply(q, b) {
     ];
     if (!id)
       return getId(
-        "INSERT INTO nextpage.tasks(title,due_date,priority,tags,estimated_minutes,plan_id) VALUES($1,$2,$3,$4,$5,$6)",
+        "INSERT INTO nextpage_t07.tasks(title,due_date,priority,tags,estimated_minutes,plan_id) VALUES($1,$2,$3,$4,$5,$6)",
         [...args, p.id],
       );
     const t = find("tasks", id);
     check(t.plan_id === p.id);
     version(t.revision);
     return getId(
-      "UPDATE nextpage.tasks SET title=$1,due_date=$2,priority=$3,tags=$4,estimated_minutes=$5,revision=revision+1 WHERE id=$6",
+      "UPDATE nextpage_t07.tasks SET title=$1,due_date=$2,priority=$3,tags=$4,estimated_minutes=$5,revision=revision+1 WHERE id=$6",
       [...args, id],
     );
   }
@@ -271,7 +292,7 @@ async function apply(q, b) {
     );
     if (!t.timer_started_at)
       await q(
-        "UPDATE nextpage.tasks SET timer_started_at=date_trunc('second',clock_timestamp()) WHERE id=$1",
+        "UPDATE nextpage_t07.tasks SET timer_started_at=date_trunc('second',clock_timestamp()) WHERE id=$1",
         [t.id],
       );
     return t.id;
@@ -283,7 +304,9 @@ async function apply(q, b) {
   if (op === "deleteTask") {
     version(t.revision);
     await stopTimer(q, t);
-    await q("UPDATE nextpage.tasks SET deleted_at=now() WHERE id=$1", [t.id]);
+    await q("UPDATE nextpage_t07.tasks SET deleted_at=now() WHERE id=$1", [
+      t.id,
+    ]);
     return t.id;
   }
   if (op === "complete") {
@@ -291,12 +314,12 @@ async function apply(q, b) {
     if (b.done) {
       await stopTimer(q, t);
       await q(
-        "INSERT INTO nextpage.task_completions(task_id) VALUES($1) ON CONFLICT DO NOTHING",
+        "INSERT INTO nextpage_t07.task_completions(task_id) VALUES($1) ON CONFLICT DO NOTHING",
         [t.id],
       );
     } else
       await q(
-        "UPDATE nextpage.task_completions SET revoked_at=now() WHERE task_id=$1 AND revoked_at IS NULL",
+        "UPDATE nextpage_t07.task_completions SET revoked_at=now() WHERE task_id=$1 AND revoked_at IS NULL",
         [t.id],
       );
     return t.id;
@@ -308,7 +331,7 @@ async function apply(q, b) {
     version(l.revision);
     const reason = str(b.blocker_reason, 500, true);
     return getId(
-      "UPDATE nextpage.execution_logs SET blocker_reason=$1,category=$2,revision=revision+1 WHERE id=$3",
+      "UPDATE nextpage_t07.execution_logs SET blocker_reason=$1,category=$2,revision=revision+1 WHERE id=$3",
       [reason, reason ? str(b.category, 40, true) : null, id],
     );
   }
@@ -318,7 +341,7 @@ async function apply(q, b) {
     version(l.revision);
     if (op === "deleteLog") {
       await q(
-        "UPDATE nextpage.execution_logs SET deleted_at=now() WHERE id=$1",
+        "UPDATE nextpage_t07.execution_logs SET deleted_at=now() WHERE id=$1",
         [id],
       );
       return id;
@@ -336,11 +359,11 @@ async function apply(q, b) {
   ];
   if (!id)
     return getId(
-      "INSERT INTO nextpage.execution_logs(started_at,ended_at,actual_minutes,blocker_reason,category,task_id) VALUES($1,$2,$3,$4,$5,$6)",
+      "INSERT INTO nextpage_t07.execution_logs(started_at,ended_at,actual_minutes,blocker_reason,category,task_id) VALUES($1,$2,$3,$4,$5,$6)",
       [...values, t.id],
     );
   return getId(
-    "UPDATE nextpage.execution_logs SET source='manual',started_at=$1,ended_at=$2,actual_minutes=$3,blocker_reason=$4,category=$5,revision=revision+1 WHERE id=$6",
+    "UPDATE nextpage_t07.execution_logs SET source='manual',started_at=$1,ended_at=$2,actual_minutes=$3,blocker_reason=$4,category=$5,revision=revision+1 WHERE id=$6",
     [...values, id],
   );
 }

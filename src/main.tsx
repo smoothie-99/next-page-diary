@@ -32,6 +32,8 @@ import {
 import "@fontsource/noto-serif-kr/700.css";
 import "@fontsource/noto-sans-kr/400.css";
 import Home from "./Home";
+import { AuthGate, AccountPanel, ObservationPanel } from "./Auth";
+import "./auth.css";
 
 import { validDate } from "./calendar";
 import "./style.css";
@@ -1622,7 +1624,13 @@ function Guide() {
     </ol>
   );
 }
-function App() {
+function App({
+  user,
+  signedOut,
+}: {
+  user: { id: string; username: string };
+  signedOut: () => void;
+}) {
   const [date, pickDate] = useState(
     new URLSearchParams(location.search).get("day"),
   );
@@ -1727,6 +1735,10 @@ function App() {
       });
       const result = await response.json();
       if (!response.ok) {
+        if (response.status === 401) {
+          signedOut();
+          return;
+        }
         if (response.status >= 500) throw Error();
         retry.current = null;
         fail(result.error || "저장하지 못했습니다.");
@@ -1801,6 +1813,10 @@ function App() {
         "/api/diary?export=" + (format === "json" ? "1" : "txt"),
         { cache: "no-store" },
       );
+      if (r.status === 401) {
+        signedOut();
+        return;
+      }
       if (!r.ok) throw Error();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(await r.blob());
@@ -1862,6 +1878,8 @@ function App() {
             ))}
           </nav>
           <div className="tools">
+            <button onClick={() => show("계정 설정")}>계정</button>
+            <button onClick={() => show("5일 관찰")}>5일 관찰</button>
             <button disabled={!data} onClick={() => show("내보내기")}>
               <Download />
               내보내기
@@ -1881,8 +1899,7 @@ function App() {
         <div className="wrap">
           <Info />
           <span>
-            지금은 로그인이 없어 링크를 아는 사람은 누구나 볼 수 있습니다. 남이
-            봐도 괜찮은 내용만 넣으세요
+            {user.username}님의 비공개 다이어리 · 본인 계정의 기록만 표시합니다.
           </span>
         </div>
       </aside>
@@ -2087,6 +2104,14 @@ function App() {
                 <ChevronRight />
               </button>
             </div>
+          ) : modal === "계정 설정" ? (
+            <AccountPanel signedOut={signedOut} />
+          ) : modal === "5일 관찰" ? (
+            <ObservationPanel
+              data={(data as any)?.observation}
+              changed={() => request()}
+              signedOut={signedOut}
+            />
           ) : modal === "계획 선택" ? (
             <>
               <p>{tabs[pickTab]} 화면을 열 계획을 선택하세요.</p>
@@ -2167,4 +2192,10 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <AuthGate>
+    {(user, signedOut) => (
+      <App key={user.id} user={user} signedOut={signedOut} />
+    )}
+  </AuthGate>,
+);

@@ -17,9 +17,9 @@ console.log(
   /^[a-f0-9]{40}$/i.test(revision) ? revision.slice(0, 7) : "unversioned",
 );
 try {
-  if (!process.env.DATABASE_URL) {
+  if (!process.env.T07_DATABASE_URL) {
     console.error(
-      "DATABASE_URL missing. Set the server variable before deploying.",
+      "T07_DATABASE_URL missing. Set the server variable before deploying.",
     );
     process.exit(1);
   }
@@ -37,7 +37,7 @@ try {
     await db
       .unsafe(await readFile(new URL("./schema.sql", import.meta.url), "utf8"))
       .simple();
-    console.log("nextpage schema ready");
+    console.log("nextpage_t07 schema ready");
   }
   stage = "read/write/rollback";
   await verifyDiary(transaction);

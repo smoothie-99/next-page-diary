@@ -9,13 +9,22 @@ import { handler } from "../server/http.js";
 test("DB 종료 후 같은 파일로 복원", async () => {
   const path = await mkdtemp(join(tmpdir(), "nextpage-"));
   const sql = await readFile("db/schema.sql", "utf8");
+  let owner;
   const run = async (f) => {
     const db = new PGlite(path);
     try {
       await db.exec(sql);
-      return await db.transaction((tx) =>
-        f(async (s, args) => (await tx.query(s, args)).rows),
-      );
+      return await db.transaction(async (tx) => {
+        const q = async (s, args) => (await tx.query(s, args)).rows;
+        if (!owner)
+          owner = (
+            await q(
+              "INSERT INTO nextpage_t07.users(username,password_hash) VALUES('persist_test','fixture') RETURNING id",
+            )
+          )[0].id;
+        q.owner = owner;
+        return f(q);
+      });
     } finally {
       await db.close();
     }

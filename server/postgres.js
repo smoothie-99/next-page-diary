@@ -2,8 +2,8 @@ import postgres from "postgres";
 import { databaseTls } from "./database-tls.js";
 let db;
 export function connection() {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw Error("DATABASE_URL missing");
+  const url = process.env.T07_DATABASE_URL;
+  if (!url) throw Error("T07_DATABASE_URL missing");
   if (!db)
     db = postgres(url, {
       max: 3,

@@ -151,5 +151,7 @@ export function exportText(data) {
       );
     });
   }
+  if (data.observation)
+    lines.push("", "5일 관찰", JSON.stringify(data.observation, null, 2));
   return (lines.join("\n") + "\n").replace(/\r?\n/g, "\r\n");
 }

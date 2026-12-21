@@ -1,6 +1,9 @@
 import { exportText } from "./export-text.js";
 import { Problem, write, snapshot } from "./diary.js";
-export function handler(connect) {
+import { authenticate, authAction } from "./auth.js";
+import { observe, observation } from "./observation.js";
+const authOps = ["signup", "login", "logout", "password", "deleteAccount"];
+export function handler(connect, { secure = true } = {}) {
   return async (req, res) => {
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");
@@ -16,9 +19,9 @@ export function handler(connect) {
       if (req.method === "POST") {
         if (
           req.headers["content-type"]?.split(";")[0] !== "application/json" ||
-          req.headers["sec-fetch-site"] === "cross-site"
+          ["cross-site", "same-site"].includes(req.headers["sec-fetch-site"])
         )
-          throw new Problem("잘못된 요청입니다.");
+          throw new Problem("잘못된 요청입니다.", 403);
         if (req.body === undefined) {
           let raw = "";
           req.setEncoding("utf8");
@@ -35,9 +38,39 @@ export function handler(connect) {
         if (!body || JSON.stringify(body).length > 12000)
           throw new Problem("입력을 확인하세요.");
       }
+      const url = new URL(req.url || "/", "http://localhost");
+      // Reject browser cross-origin mutations even if they are same-site.
+      if (req.method === "POST" && req.headers.origin) {
+        const expected = (secure ? "https://" : "http://") + req.headers.host;
+        if (req.headers.origin !== expected)
+          throw new Problem("잘못된 요청입니다.", 403);
+      }
+      if (body && authOps.includes(body.op)) {
+        const { setCookie, status, ...result } = await connect((q) =>
+          authAction(q, body, req, secure),
+        );
+        if (setCookie) res.setHeader("Set-Cookie", setCookie);
+        return send(status || 200, result);
+      }
       const result = await connect(async (q) => {
-        const id = body ? await write(q, body) : undefined;
-        return { ...(await snapshot(q)), id };
+        const { user } = await authenticate(q, req, secure);
+        if (url.searchParams.get("auth") === "1" && !body) return { user };
+        const record = url.searchParams.get("record");
+        if (record && !body) {
+          const data = await snapshot(q);
+          const plan = data.plans.find((p) => p.id === record && !p.deleted_at);
+          if (!plan) throw new Problem("기록을 찾을 수 없습니다.", 404);
+          return {
+            plan,
+            versions: data.plan_versions.filter((v) => v.plan_id === plan.id),
+          };
+        }
+        const isObserve =
+          body &&
+          ["observeStart", "observeChange", "observeDay"].includes(body.op);
+        const id = body && !isObserve ? await write(q, body) : undefined;
+        const obs = isObserve ? await observe(q, body) : await observation(q);
+        return { ...(await snapshot(q)), observation: obs, user, id };
       });
       const format =
         req.method === "GET"

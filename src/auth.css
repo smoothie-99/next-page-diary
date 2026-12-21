@@ -1,0 +1,135 @@
+.authShell {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 1100px;
+  margin: auto;
+  padding: 48px 24px;
+  align-items: stretch;
+  gap: 0;
+}
+.authIntro {
+  background: #e4e9de;
+  color: #304c3b;
+  border: 1px solid #d4dccf;
+  padding: 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 520px;
+  border-radius: 20px 0 0 20px;
+}
+.authBrand,
+.authFoot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.authBrand {
+  font-size: 24px;
+  font-weight: bold;
+}
+.authEyebrow {
+  font-size: 12px;
+  letter-spacing: 0.15em;
+}
+.authIntro h1 {
+  font-family: "Noto Serif KR", serif;
+  font-size: clamp(32px, 4vw, 48px);
+  line-height: 1.5;
+}
+.authIntro p {
+  line-height: 1.9;
+}
+.authFoot {
+  font-size: 12px;
+}
+.authForm {
+  background: #fffdf8;
+  border: 1px solid var(--rule);
+  border-radius: 0 20px 20px 0;
+  padding: 48px;
+  align-content: center;
+}
+.authForm h2 {
+  font-size: 32px;
+  margin-bottom: 8px;
+}
+.authForm form,
+.accountPanel form {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0;
+}
+.authForm label,
+.accountPanel label,
+.observationPanel label {
+  display: grid;
+  gap: 6px;
+}
+.authForm input,
+.accountPanel input:not([type="checkbox"]),
+.observationPanel textarea {
+  width: 100%;
+  padding: 12px;
+}
+.authForm .primary {
+  width: 100%;
+  padding: 12px;
+}
+.authToggle {
+  width: 100%;
+  text-align: center;
+  color: var(--green);
+  font-size: 13px;
+}
+.accountPanel,
+.observationPanel {
+  display: grid;
+  gap: 12px;
+}
+.observationPanel table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.observationPanel td,
+.observationPanel th {
+  padding: 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.obsStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.obsStats section {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  background: #e4e9de;
+  border-radius: 8px;
+}
+@media (max-width: 700px) {
+  .authShell {
+    grid-template-columns: 1fr;
+    padding: 16px;
+    align-content: center;
+  }
+  .authIntro {
+    min-height: 250px;
+    padding: 24px;
+    border-radius: 16px 16px 0 0;
+  }
+  .authIntro h1 {
+    font-size: 30px;
+  }
+  .authForm {
+    padding: 24px;
+    border-radius: 0 0 16px 16px;
+  }
+  .authFoot {
+    margin-top: 12px;
+  }
+}

@@ -10,17 +10,28 @@ const pg = process.env.PDS_TEST_PG === "1";
 if (pg)
   assert.ok(
     ["localhost", "127.0.0.1"].includes(
-      new URL(process.env.DATABASE_URL).hostname,
+      new URL(process.env.T07_DATABASE_URL).hostname,
     ),
   );
 const db = pg ? null : new PGlite();
 if (db) await db.exec(await readFile("db/schema.sql", "utf8"));
-const tx = db
+const rawTx = db
   ? (fn) =>
       db.transaction((t) =>
         fn(async (sql, args) => (await t.query(sql, args)).rows),
       )
   : transaction;
+const [fixture] = await rawTx((q) =>
+  q(
+    "INSERT INTO nextpage_t07.users(username,password_hash) VALUES($1,'test-fixture-only') RETURNING id",
+    ["test_" + crypto.randomUUID().replaceAll("-", "").slice(0, 20)],
+  ),
+);
+const tx = (fn) =>
+  rawTx((q) => {
+    q.owner = fixture.id;
+    return fn(q);
+  });
 test.after(() => (db ? db.close() : connection().end()));
 const send = (body) =>
   tx((q) => write(q, { key: crypto.randomUUID(), ...body }));
@@ -151,7 +162,7 @@ test("배포 연결 검사 뒤 기존 기록과 중복 방지 키가 그대로 �
     tx(async (q) => ({
       data: await snapshot(q),
       keys: await q(
-        "SELECT request_key FROM nextpage.write_requests ORDER BY request_key",
+        "SELECT request_key FROM nextpage_t07.write_requests ORDER BY request_key",
       ),
     }));
   const before = await records();
@@ -184,7 +195,7 @@ test("서버 타이머 시작·중복 시작·일시정지·이어하기·완료
   );
   await tx((q) =>
     q(
-      "UPDATE nextpage.tasks SET timer_started_at=date_trunc('second',clock_timestamp()) - interval '125 seconds' WHERE id=$1",
+      "UPDATE nextpage_t07.tasks SET timer_started_at=date_trunc('second',clock_timestamp()) - interval '125 seconds' WHERE id=$1",
       [task_id],
     ),
   );
@@ -204,7 +215,7 @@ test("서버 타이머 시작·중복 시작·일시정지·이어하기·완료
   await command("startTimer");
   await tx((q) =>
     q(
-      "UPDATE nextpage.tasks SET timer_started_at=date_trunc('second',clock_timestamp()) - interval '61 seconds' WHERE id=$1",
+      "UPDATE nextpage_t07.tasks SET timer_started_at=date_trunc('second',clock_timestamp()) - interval '61 seconds' WHERE id=$1",
       [task_id],
     ),
   );

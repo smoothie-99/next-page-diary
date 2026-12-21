@@ -1,9 +1,11 @@
 // Serve the built client with the real Vercel handler, against disposable local PostgreSQL only.
 import { preview } from "vite";
-import handle from "../api/diary.js";
+import { handler } from "../server/http.js";
+import { transaction } from "../server/postgres.js";
+const handle = handler(transaction, { secure: false });
 if (
   !["localhost", "127.0.0.1"].includes(
-    new URL(process.env.DATABASE_URL).hostname,
+    new URL(process.env.T07_DATABASE_URL).hostname,
   )
 )
   throw Error("local only");
