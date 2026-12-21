@@ -1,89 +1,311 @@
 .authShell {
   min-height: 100svh;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  max-width: 1100px;
+  grid-template-columns: 1.08fr 1fr;
+  width: min(980px, 92%);
   margin: auto;
-  padding: 48px 24px;
-  align-items: stretch;
-  gap: 0;
+  padding: 40px 0;
+  align-content: center;
+  color: var(--green);
+}
+.authIntro,
+.authForm {
+  border: 1px solid var(--rule);
+  padding: clamp(32px, 4vw, 62px);
 }
 .authIntro {
-  background: #e4e9de;
-  color: #304c3b;
-  border: 1px solid #d4dccf;
-  padding: 48px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 520px;
-  border-radius: 20px 0 0 20px;
+  position: relative;
+  overflow: hidden;
+  background: #dbe5db;
+  border-radius: 22px 0 0 22px;
+  border-right: 0;
+}
+.authIntro .landscape {
+  position: absolute;
+  bottom: 0;
+  right: -38px;
+  height: 42%;
+  width: auto;
+  max-width: none;
+  pointer-events: none;
 }
 .authBrand,
-.authFoot {
+.authFoot,
+.profileCard {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 .authBrand {
-  font-size: 24px;
-  font-weight: bold;
+  font: 700 22px var(--serif);
+}
+.authBrand svg {
+  width: 30px;
+  height: 30px;
+}
+.coverCopy {
+  position: relative;
+  z-index: 1;
+  margin-top: 66px;
 }
 .authEyebrow {
-  font-size: 12px;
-  letter-spacing: 0.15em;
+  font: bold 11px sans-serif;
+  letter-spacing: 0.25em;
 }
 .authIntro h1 {
-  font-family: "Noto Serif KR", serif;
-  font-size: clamp(32px, 4vw, 48px);
-  line-height: 1.5;
-}
-.authIntro p {
-  line-height: 1.9;
-}
-.authFoot {
-  font-size: 12px;
+  font: 700 clamp(32px, 3.45vw, 44px)/1.46 var(--serif);
+  letter-spacing: -0.055em;
+  margin-top: 14px;
 }
 .authForm {
-  background: #fffdf8;
-  border: 1px solid var(--rule);
-  border-radius: 0 20px 20px 0;
-  padding: 48px;
-  align-content: center;
+  background: var(--white);
+  border-radius: 0 22px 22px 0;
+  box-shadow: 16px 16px 42px #46362a08;
+  color: #262f28;
 }
 .authForm h2 {
-  font-size: 32px;
-  margin-bottom: 8px;
+  font-size: 30px;
+}
+.authForm > p,
+.accountPanel p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: #626b61;
 }
 .authForm form,
 .accountPanel form {
   display: grid;
-  gap: 16px;
-  margin: 24px 0;
+  gap: 18px;
+  margin: 28px 0 8px;
 }
 .authForm label,
 .accountPanel label,
 .observationPanel label {
   display: grid;
-  gap: 6px;
+  gap: 7px;
+  font-size: 14px;
 }
 .authForm input,
 .accountPanel input:not([type="checkbox"]),
 .observationPanel textarea {
   width: 100%;
-  padding: 12px;
+  padding: 12px 14px;
+  background: white;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  font-size: 16px;
 }
 .authForm .primary {
   width: 100%;
-  padding: 12px;
+  padding: 13px;
+  margin-top: 6px;
+  border-radius: 10px;
 }
 .authToggle {
   width: 100%;
-  text-align: center;
+  font-size: 14px;
   color: var(--green);
-  font-size: 13px;
 }
-.accountPanel,
+.authFoot {
+  justify-content: center;
+  margin-top: 22px;
+  border-top: 1px solid var(--rule);
+  padding-top: 20px;
+  color: #646957;
+  font-size: 12px;
+  gap: 6px;
+}
+.authFoot svg {
+  width: 14px;
+}
+.monogram {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  font: 700 15px var(--serif);
+  background: var(--green);
+  color: white;
+}
+.nav .accountTrigger {
+  gap: 6px;
+  font-size: 14px;
+  color: var(--green);
+  border-radius: 22px;
+}
+.accountTrigger span:nth-child(2) {
+  max-width: 9ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.accountTrigger svg {
+  width: 14px;
+}
+.profileCard {
+  gap: 14px;
+  background: var(--sage);
+  padding: 20px;
+  border-radius: 14px;
+  margin: 20px 0 12px;
+  flex-wrap: wrap;
+}
+.profileCard .monogram {
+  width: 48px;
+  height: 48px;
+  font-size: 24px;
+}
+.profileCard div {
+  flex: 1;
+  min-width: 110px;
+}
+.profileCard strong {
+  display: block;
+  font: 700 19px/1.4 sans-serif;
+  color: var(--green);
+}
+.profileCard small {
+  color: #526557;
+}
+.profileCard button {
+  font-size: 13px;
+  gap: 6px;
+  background: var(--white);
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.accountItem + .accountItem {
+  border-top: 1px solid var(--rule);
+}
+.accountItem > button {
+  width: 100%;
+  justify-content: start;
+  padding: 16px 8px;
+}
+.accountItem > button svg:last-child {
+  margin-left: auto;
+}
+.accountItem [aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.accountPanel form {
+  margin: 0 6px 18px;
+  gap: 14px;
+}
+.accountPanel label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+}
+.danger > button {
+  color: #9b3924;
+}
+.danger .primary {
+  background: #963823;
+}
+@media (max-width: 1100px) {
+  .accountTrigger span:nth-child(2),
+  .accountTrigger svg {
+    display: none;
+  }
+}
+@media (max-width: 940px) {
+  .nav {
+    flex-wrap: wrap;
+  }
+  .nav nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-around;
+  }
+}
+@media (max-width: 700px) {
+  .authShell {
+    grid-template-columns: 1fr;
+    width: min(94%, 460px);
+    padding: 16px 0;
+  }
+  .authIntro {
+    padding: 18px 22px;
+    border-radius: 16px 16px 0 0;
+    border: 1px solid var(--rule);
+    border-bottom: 0;
+  }
+  .authBrand {
+    font-size: 18px;
+  }
+  .authBrand svg {
+    width: 24px;
+    height: 24px;
+  }
+  .authIntro .landscape {
+    height: 100%;
+    right: -25%;
+    mask-image: linear-gradient(90deg, transparent 42%, black 75%);
+  }
+  .authBrand {
+    position: relative;
+    z-index: 1;
+  }
+  .coverCopy {
+    margin-top: 15px;
+  }
+  .authEyebrow {
+    display: none;
+  }
+  .authIntro h1 {
+    font-size: 24px;
+    margin: 0;
+  }
+  .authForm {
+    padding: 24px;
+    border-radius: 0 0 16px 16px;
+  }
+  .authForm h2 {
+    font-size: 24px;
+  }
+  .authForm form {
+    margin-top: 18px;
+    gap: 14px;
+  }
+  .authFoot {
+    margin-top: 12px;
+    padding-top: 14px;
+  }
+  .profileCard {
+    padding: 14px;
+    gap: 10px;
+  }
+  .profileCard .monogram {
+    width: 38px;
+    height: 38px;
+    font-size: 18px;
+  }
+}
+@media (max-width: 490px) {
+  .nav .tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .nav .accountTrigger {
+    position: absolute;
+    right: 0;
+    top: 8px;
+  }
+  .nav .accountTrigger span:nth-child(2) {
+    display: block;
+  }
+  .nav {
+    position: relative;
+  }
+  .profileCard button {
+    width: 100%;
+  }
+  .profileCard strong {
+    font-size: 16px;
+  }
+}
 .observationPanel {
   display: grid;
   gap: 12px;
@@ -110,26 +332,4 @@
   padding: 12px;
   background: #e4e9de;
   border-radius: 8px;
-}
-@media (max-width: 700px) {
-  .authShell {
-    grid-template-columns: 1fr;
-    padding: 16px;
-    align-content: center;
-  }
-  .authIntro {
-    min-height: 250px;
-    padding: 24px;
-    border-radius: 16px 16px 0 0;
-  }
-  .authIntro h1 {
-    font-size: 30px;
-  }
-  .authForm {
-    padding: 24px;
-    border-radius: 0 0 16px 16px;
-  }
-  .authFoot {
-    margin-top: 12px;
-  }
 }

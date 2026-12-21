@@ -1,5 +1,14 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { BookOpen, LockKeyhole } from "lucide-react";
+import {
+  BookOpen,
+  LockKeyhole,
+  LogOut,
+  Trash2,
+  ChevronDown,
+  ArrowRight,
+  KeyRound,
+} from "lucide-react";
+import Landscape from "./Landscape";
 type User = { id: string; username: string };
 async function post(op: string, values: Record<string, unknown> = {}) {
   const r = await fetch("/api/diary", {
@@ -87,29 +96,22 @@ export function AuthGate({
         <div className="authBrand">
           <BookOpen /> 다음장
         </div>
-        <div>
+        <div className="coverCopy">
           <p className="authEyebrow">PLAN · DO · SEE</p>
           <h1>
-            오늘의 기록,
+            오늘을 기록하고
             <br />
-            나만의 다음 장.
+            내일을 그려요.
           </h1>
-          <p>
-            계획하고 실행하고 돌아보는 하루.
-            <br />
-            이제 내 계정에서 안전하게 이어가세요.
-          </p>
         </div>
-        <div className="authFoot">
-          <LockKeyhole size={16} /> 로그인한 본인만 자신의 기록에 접근합니다.
-        </div>
+        <Landscape />
       </section>
       <section className="authForm">
         <h2>{signup ? "회원가입" : "로그인"}</h2>
         <p>
           {signup
             ? "새로운 다이어리를 시작하세요."
-            : "다음장에 오신 것을 환영합니다."}
+            : "내 다이어리에서 오늘의 계획을 이어가세요."}
         </p>
         <form onSubmit={submit} key={String(signup)}>
           <label>
@@ -120,7 +122,9 @@ export function AuthGate({
               required
               minLength={3}
               maxLength={32}
-              placeholder="영문, 숫자, 밑줄"
+              placeholder={
+                signup ? "영문, 숫자, 밑줄 3~32자" : "아이디를 입력하세요"
+              }
             />
           </label>
           <label>
@@ -132,7 +136,7 @@ export function AuthGate({
               required
               minLength={signup ? 12 : undefined}
               maxLength={256}
-              placeholder={signup ? "12자 이상" : "비밀번호"}
+              placeholder={signup ? "12자 이상" : "비밀번호를 입력하세요"}
             />
           </label>
           {error && (
@@ -142,11 +146,13 @@ export function AuthGate({
           )}
           {notice && <p role="status">{notice}</p>}
           <button className="primary" disabled={busy}>
-            {busy ? "처리 중…" : signup ? "가입하기" : "로그인"}
+            {busy ? "처리 중…" : signup ? "가입하기" : "로그인"}{" "}
+            <ArrowRight aria-hidden="true" />
           </button>
         </form>
         <button
           className="authToggle"
+          disabled={busy}
           onClick={() => {
             setSignup(!signup);
             setError("");
@@ -155,11 +161,20 @@ export function AuthGate({
         >
           {signup ? "이미 계정이 있나요? 로그인" : "계정이 없나요? 회원가입"}
         </button>
+        <div className="authFoot">
+          <LockKeyhole /> 내 기록은 로그인 후 나만 볼 수 있어요.
+        </div>
       </section>
     </main>
   );
 }
-export function AccountPanel({ signedOut }: { signedOut: () => void }) {
+export function AccountPanel({
+  user,
+  signedOut,
+}: {
+  user: User;
+  signedOut: () => void;
+}) {
   const [mode, setMode] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -178,76 +193,91 @@ export function AccountPanel({ signedOut }: { signedOut: () => void }) {
   }
   return (
     <div className="accountPanel">
-      <button
-        className="primary"
-        disabled={busy}
-        onClick={() => action("logout")}
-      >
-        로그아웃
-      </button>
-      <button
-        onClick={() => {
-          setMode("password");
-          setError("");
-        }}
-      >
-        비밀번호 변경
-      </button>
-      <button
-        onClick={() => {
-          setMode("deleteAccount");
-          setError("");
-        }}
-      >
-        계정 삭제
-      </button>
-      {mode && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            action(mode, {
-              password: f.get("password"),
-              newPassword: f.get("newPassword"),
-            });
-          }}
-        >
-          <p>
-            {mode === "password"
-              ? "변경하면 모든 세션이 종료됩니다."
-              : "계정 삭제 시 계획·실행·회고·관찰 기록도 함께 영구 삭제됩니다. 먼저 내보내기를 권장합니다."}
-          </p>
-          <label>
-            현재 비밀번호
-            <input
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </label>
-          {mode === "password" && (
-            <label>
-              새 비밀번호
-              <input
-                name="newPassword"
-                type="password"
-                autoComplete="new-password"
-                minLength={12}
-                required
-              />
-            </label>
-          )}
-          {mode === "deleteAccount" && (
-            <label>
-              <input type="checkbox" required /> 영구 삭제에 동의합니다.
-            </label>
-          )}
-          <button className="primary" disabled={busy}>
-            {mode === "password" ? "변경 후 로그아웃" : "내 계정 영구 삭제"}
-          </button>
-        </form>
-      )}
+      <div className="profileCard">
+        <span className="monogram" aria-hidden="true">
+          {user.username[0].toUpperCase()}
+        </span>
+        <div>
+          <small>로그인한 아이디</small>
+          <strong>{user.username}</strong>
+        </div>
+        <button disabled={busy} onClick={() => action("logout")}>
+          <LogOut />
+          로그아웃
+        </button>
+      </div>
+      {["password", "deleteAccount"].map((id) => {
+        const remove = id === "deleteAccount";
+        return (
+          <div
+            key={id}
+            className={remove ? "accountItem danger" : "accountItem"}
+          >
+            <button
+              disabled={busy}
+              aria-expanded={mode === id}
+              onClick={() => {
+                setMode(mode === id ? "" : id);
+                setError("");
+              }}
+            >
+              {remove ? <Trash2 /> : <KeyRound />}
+              {remove ? "계정 삭제" : "비밀번호 변경"}
+              <ChevronDown />
+            </button>
+            {mode === id && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const f = new FormData(e.currentTarget);
+                  action(mode, {
+                    password: f.get("password"),
+                    newPassword: f.get("newPassword"),
+                  });
+                }}
+              >
+                <p>
+                  {mode === "password"
+                    ? "변경하면 모든 세션이 종료됩니다."
+                    : "계정 삭제 시 계획·실행·회고·관찰 기록도 함께 영구 삭제됩니다. 먼저 내보내기를 권장합니다."}
+                </p>
+                <label>
+                  현재 비밀번호
+                  <input
+                    name="password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                  />
+                </label>
+                {mode === "password" && (
+                  <label>
+                    새 비밀번호
+                    <input
+                      name="newPassword"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder="12자 이상"
+                      minLength={12}
+                      required
+                    />
+                  </label>
+                )}
+                {mode === "deleteAccount" && (
+                  <label>
+                    <input type="checkbox" required /> 영구 삭제에 동의합니다.
+                  </label>
+                )}
+                <button className="primary" disabled={busy}>
+                  {mode === "password"
+                    ? "변경 후 로그아웃"
+                    : "내 계정 영구 삭제"}
+                </button>
+              </form>
+            )}
+          </div>
+        );
+      })}
       {error && (
         <p role="alert" className="alert">
           {error}

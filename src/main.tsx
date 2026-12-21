@@ -33,12 +33,12 @@ import "@fontsource/noto-serif-kr/700.css";
 import "@fontsource/noto-sans-kr/400.css";
 import Home from "./Home";
 import { AuthGate, AccountPanel, ObservationPanel } from "./Auth";
-import "./auth.css";
 
 import { validDate } from "./calendar";
 import "./style.css";
 import "./home.css";
 import "./lists.css";
+import "./auth.css";
 import { summary, kst } from "./metrics";
 
 type RecordBase = {
@@ -1878,7 +1878,16 @@ function App({
             ))}
           </nav>
           <div className="tools">
-            <button onClick={() => show("계정 설정")}>계정</button>
+            <button
+              className="accountTrigger"
+              aria-label="계정"
+              title={user.username}
+              onClick={() => show("계정 설정")}
+            >
+              <span className="monogram">{user.username[0].toUpperCase()}</span>
+              <span>{user.username}</span>
+              <ChevronDown />
+            </button>
             <button onClick={() => show("5일 관찰")}>5일 관찰</button>
             <button disabled={!data} onClick={() => show("내보내기")}>
               <Download />
@@ -2105,7 +2114,7 @@ function App({
               </button>
             </div>
           ) : modal === "계정 설정" ? (
-            <AccountPanel signedOut={signedOut} />
+            <AccountPanel user={user} signedOut={signedOut} />
           ) : modal === "5일 관찰" ? (
             <ObservationPanel
               data={(data as any)?.observation}
