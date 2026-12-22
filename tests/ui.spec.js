@@ -94,12 +94,13 @@ test("여러 계획의 달력 · 마감일 선택, 완료, 실행 및 회고 분
         await post({ op: "complete", plan_id, task_id, done: true });
     }
   }
+  let serverToday = day;
   // Freeze only the calendar date so these assertions hold on any test day.
   await p.route("**/api/diary", async (route) => {
     const response = await route.fetch();
     await route.fulfill({
       response,
-      json: { ...(await response.json()), today: day },
+      json: { ...(await response.json()), today: serverToday },
     });
   });
   await p.goto("/?day=" + day);
@@ -136,6 +137,15 @@ test("여러 계획의 달력 · 마감일 선택, 완료, 실행 및 회고 분
   await click("할 일 저장");
   await expect(p.locator(".agendaItem")).toHaveCount(3);
   await p.reload();
+  await expect(p.locator(".agendaItem")).toHaveCount(3);
+  serverToday = "2026-12-19";
+  await p.reload();
+  await expect(
+    p.locator('.datesGrid .today[aria-pressed="true"]'),
+  ).toHaveAttribute("aria-label", /^2026-12-19 /);
+  await expect(p).toHaveURL(/day=2026-12-19/);
+  serverToday = day;
+  await p.goto("/?day=2026-12-10");
   await expect(p.locator(".agendaItem")).toHaveCount(3);
   await click("2026-12-18 마감 4건");
   await p

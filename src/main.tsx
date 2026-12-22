@@ -1667,7 +1667,11 @@ function App({
     date && validDate(date) ? date : (data?.today ?? kst().slice(0, 10));
   function pick(v: string) {
     pickDate(v);
-    window.history.replaceState(null, "", "?day=" + v);
+    window.history.replaceState(
+      { calendarOpenedOn: data?.today },
+      "",
+      "?day=" + v,
+    );
   }
   function navigate(id: string | null, section = 0, taskId?: string) {
     setOpened("");
@@ -1676,7 +1680,12 @@ function App({
     setTab(section);
     close();
     const url = id ? "?plan=" + id : "?day=" + day;
-    if (location.search !== url) window.history.pushState(null, "", url);
+    if (location.search !== url)
+      window.history.pushState(
+        id ? null : { calendarOpenedOn: data?.today },
+        "",
+        url,
+      );
     window.scrollTo(0, 0);
   }
   function move(id: string) {
@@ -1746,6 +1755,22 @@ function App({
       }
       if (!Array.isArray(result.plans)) throw Error();
       retry.current = null;
+      // A fresh date link is intentional. A tab carried over from yesterday
+      // should reopen on the new server-side Seoul day.
+      if (!data && !body && !chosen) {
+        const previous = history.state?.calendarOpenedOn;
+        const stale = previous && previous !== result.today;
+        const url = new URL(location.href);
+        if (stale && url.searchParams.has("day")) {
+          url.searchParams.set("day", result.today);
+          pickDate(result.today);
+        }
+        history.replaceState(
+          { ...history.state, calendarOpenedOn: result.today },
+          "",
+          url,
+        );
+      }
       setData(result);
       if (
         !body &&
@@ -2080,7 +2105,7 @@ function App({
           </>
         )}
         <footer>
-          누구나 수정·삭제하고 변경 이력과 삭제된 기록을 내보낼 수 있습니다. ·
+          내 계정의 변경 이력과 삭제된 기록도 내보내기에 포함됩니다. ·
           서울 시간 기준
         </footer>
       </main>
